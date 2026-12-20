@@ -1,0 +1,80 @@
+-- =====================================================================
+--  Neovim 0.12 独立配置
+--  位置：D:\neovim\config\nvim
+--  启动：D:\neovim\launchers\nvim.cmd
+--  与 C 盘旧配置（Neovim 0.9-dev）完全隔离，互不影响
+-- =====================================================================
+
+-- 版本守卫：这套配置是给 Neovim 0.10+ 写的。如果用旧版（例如 C 盘那套
+-- 0.9.0-dev）通过 XDG 变量误加载了 D 盘配置，就在这里停下并说明原因，
+-- 而不是抛出一串 Lua 堆栈让人摸不着头脑。
+if vim.fn.has("nvim-0.10") == 0 then
+  local v = vim.version()
+  vim.api.nvim_echo({
+    { ("这套配置需要 Neovim 0.10 以上，当前版本是 %d.%d.%d\n"):format(v.major, v.minor, v.patch), "ErrorMsg" },
+    { "请用 D:\\neovim\\launchers\\neovide.cmd（图形）或 D:\\neovim\\launchers\\nvim.cmd（终端）启动。\n", "WarningMsg" },
+  }, true, {})
+  return
+end
+
+vim.g.mapleader = " "
+vim.g.maplocalleader = " "
+
+require("config.options")
+require("config.colors")   -- deus 之上的色温/亮度微调，必须在 lazy 加载配色后仍然生效
+require("config.lazy")
+require("config.keymaps")
+require("config.autocmds")
+require("config.cnpairs")   -- 中文标点配对/退格：独立于 nvim-autopairs，启动即注册
+
+-- 键位总表：映射在 init 阶段建好，提示在 which-key 加载后注册
+local wk_spec = require("config.whichkey_spec")
+wk_spec.maps()
+
+-- 自定义模块
+pcall(require, "config.mdtable")   -- 任意尺寸表格：:MkTable 9x9
+pcall(require, "config.functions")
+pcall(require, "config.livepreview")
+pcall(require, "config.runner")
+require("config.markdown-list").setup()  -- 有序列表自动连贯重排
+
+-- =====================================================================
+--  启动参数留痕 + 退出前强制写 shada
+-- =====================================================================
+-- 留痕：每次启动把「怎么启动的、带了几个文件」追加一行到 startup.log。
+-- 目的是排查「明明双击快捷方式，怎么直接进了某个文件」这类说不清的现象 ——
+-- 有这行就能立刻分辨是「带文件参数启动」（argc>0）还是「窗口本来就没关」。
+pcall(function()
+  local argv = table.concat(vim.v.argv or {}, " ")
+  if #argv > 300 then argv = argv:sub(1, 300) .. "…" end
+  vim.fn.writefile({
+    string.format("%s  argc=%d  cwd=%s  argv=%s",
+      os.date("%Y-%m-%d %H:%M:%S"), vim.fn.argc(), vim.fn.getcwd(), argv),
+  }, "D:/neovim/run/startup.log", "a")
+end)
+
+-- 关于强制写 shada：**不要**在 VimLeavePre 里调 `wshada!`。
+--
+-- 2026-12-16 实测（这是「历史记录和 mark 隔三差五丢光」的真正原因）：
+--   纯净环境 `-u NONE` 打开文件后退出  → oldfiles 100 条完好
+--   走本配置、VimLeavePre 里 wshada! → 退出后 oldfiles 只剩 1 条（当前文件）
+--   走本配置、跳过 wshada!          → oldfiles 100 条完好
+-- 也就是说 wshada! 在这个阶段写出来的 oldfiles 是被过滤过的残本，每退出一次
+-- 就把上一份好的覆盖掉，于是「又没了」。默认的 VimLeave 写入完全正常，交给它。
+--
+-- 唯一要挡的是 --headless 的一次性实例（跑脚本、:checkhealth、外部工具起的），
+-- 它们不该碰用户的 history / mark。判断用命令行参数而不是「有没有 UI」：
+-- nvim-qt 是 --embed 启动的，init.lua 执行时 UI 可能还没附加，用 UI 判断会误伤。
+do
+  local headless = false
+  for _, a in ipairs(vim.v.argv or {}) do
+    if a == "--headless" then
+      headless = true
+      break
+    end
+  end
+  if headless then
+    vim.o.shadafile = "NONE"
+  end
+end
+

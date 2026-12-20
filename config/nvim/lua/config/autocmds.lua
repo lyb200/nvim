@@ -1,0 +1,255 @@
+local augroup = vim.api.nvim_create_augroup
+local autocmd = vim.api.nvim_create_autocmd
+
+-- telescope-file-browser 会执行 nvim_clear_autocmds({group="FileExplorer"})，
+-- 组不存在时抛 E216（它自己 pcall 住了，但 v:errmsg 会一直挂着这条，
+-- 排查问题时容易被误导）。这里先建一个空组，让它清得动。
+pcall(vim.api.nvim_create_augroup, "FileExplorer", { clear = false })
+
+-- =====================================================================
+-- shada 备份：命令历史、跳转标记（mark）、寄存器都在这一个文件里，
+-- 它只在退出时整体写出 —— 任何一次异常退出、或者别的 nvim 进程也在用
+-- 同一份 shada，就会把你原来的历史覆盖掉，而且没有回滚余地。
+-- 每次启动时（这时本实例还没动过它）先把上一版复制成 main.prev.shada，
+-- 需要时把 main.prev.shada 改回 main.shada 就能恢复。
+-- =====================================================================
+augroup("ShadaBackup", { clear = true })
+autocmd("VimEnter", {
+  group = "ShadaBackup",
+  callback = function()
+    local dir = vim.fn.stdpath("state") .. "/shada"
+    local src = dir .. "/main.shada"
+    if vim.fn.filereadable(src) == 0 then
+      return
+    end
+    local ok, stats = pcall(vim.uv.fs_stat, src)
+    -- 太小的文件说明本来就没什么内容，不要用它盖掉一份好的备份
+    if not ok or not stats or stats.size < 512 then
+      return
+    end
+
+    -- 单份「上一版」：改回 main.shada 就能立刻回滚
+    pcall(vim.uv.fs_copyfile, src, dir .. "/main.prev.shada")
+
+    -- 带时间戳的多份快照：同一个文件被反复覆盖时（比如同时开两个实例、
+    -- 或者某个一次性实例退出时写入了自己的 mark），单份备份会被连续覆盖到
+    -- 全是坏数据，多留几份才有得挑。只保留最近 5 个。
+    local bdir = dir .. "/backup"
+    pcall(vim.fn.mkdir, bdir, "p")
+    local dst = bdir .. "/main-" .. os.date("%Y%m%d-%H%M%S") .. ".shada"
+    if vim.fn.filereadable(dst) == 0 then
+      pcall(vim.uv.fs_copyfile, src, dst)
+    end
+    local snaps = vim.fn.glob(bdir .. "/main-*.shada", false, true)
+    table.sort(snaps)
+    while #snaps > 5 do
+      pcall(vim.fn.delete, table.remove(snaps, 1))
+    end
+  end,
+})
+
+-- =====================================================================
+-- 大文件保护：保留语法高亮（观感优先），砍掉真正昂贵的功能
+-- 阈值 7 MB 或 60000 行。注意：这里不再关闭软换行——
+-- 用户要求任何文件打开都默认 wrap，覆盖 wrap 会让大笔记失去折行。
+-- 2026-12-15 从 2MB/40000 提到 7MB/60000：用户要用新版编辑约 6MB 的笔记，
+-- 2MB 闸门会让这类文件突然掉高亮。按实测 0.126 KB/行折算，7MB ≈ 56800 行，
+-- 所以行数闸门同步提到 60000，否则行数会先触发。
+-- =====================================================================
+local BIG_SIZE = 7 * 1024 * 1024
+local BIG_LINES = 60000
+
+augroup("BigFile", { clear = true })
+autocmd({ "BufReadPre", "BufNewFile" }, {
+  group = "BigFile",
+  callback = function(args)
+    local ok, stats = pcall(vim.uv.fs_stat, vim.api.nvim_buf_get_name(args.buf))
+    local size = ok and stats and stats.size or 0
+    if size < BIG_SIZE then
+      return
+    end
+    vim.b[args.buf].big_file = true
+    vim.b[args.buf].big_file_size = size
+  end,
+})
+
+autocmd("BufWinEnter", {
+  group = "BigFile",
+  callback = function(args)
+    local lines = vim.api.nvim_buf_line_count(args.buf)
+    if not (vim.b[args.buf].big_file or lines > BIG_LINES) then
+      return
+    end
+
+    -- 逐条设置并各自 pcall，任何一条失败不影响其余
+    local function try(fn)
+      pcall(fn)
+    end
+    try(function() vim.bo[args.buf].undofile = false end)
+    try(function() vim.bo[args.buf].swapfile = false end)
+    try(function() vim.wo.foldmethod = "manual" end)
+    try(function() vim.bo[args.buf].spell = false end)
+    -- synmaxcol 是 buffer-local，用 vim.wo 写会抛 E5113（被 pcall 吞掉 = 从未生效），必须用 vim.bo
+    try(function() vim.bo[args.buf].synmaxcol = 160 end)
+    try(function() vim.wo.list = false end)
+    -- 刻意不动 wrap：大笔记也要折行，否则阅读时得左右横移
+    -- 大文件关掉 treesitter 增量解析，改走 regex 语法，滚动更跟手
+    try(function() vim.treesitter.stop(args.buf) end)
+    try(function() vim.b[args.buf].big_file = false end)
+  end,
+})
+
+-- =====================================================================
+-- 复制时高亮
+-- =====================================================================
+augroup("YankHighlight", { clear = true })
+autocmd("TextYankPost", {
+  group = "YankHighlight",
+  callback = function()
+    vim.hl.on_yank({ higroup = "IncSearch", timeout = 150 })
+  end,
+})
+
+-- =====================================================================
+-- 恢复上次光标位置
+-- =====================================================================
+augroup("LastPlace", { clear = true })
+autocmd("BufReadPost", {
+  group = "LastPlace",
+  callback = function()
+    local mark = vim.api.nvim_buf_get_mark(0, '"')
+    local lcount = vim.api.nvim_buf_line_count(0)
+    if mark[1] > 0 and mark[1] <= lcount then
+      pcall(vim.api.nvim_win_set_cursor, 0, mark)
+    end
+  end,
+})
+
+-- =====================================================================
+-- 保存时自动创建缺失目录
+-- =====================================================================
+augroup("AutoMkdir", { clear = true })
+autocmd("BufWritePre", {
+  group = "AutoMkdir",
+  callback = function(args)
+    local dir = vim.fn.fnamemodify(args.file, ":p:h")
+    if vim.fn.isdirectory(dir) == 0 then
+      vim.fn.mkdir(dir, "p")
+    end
+  end,
+})
+
+-- =====================================================================
+-- 关掉不需要的自动续注释，避免粘贴时被干扰
+-- =====================================================================
+augroup("NoAutoComment", { clear = true })
+autocmd("BufEnter", {
+  group = "NoAutoComment",
+  callback = function()
+    pcall(function() vim.opt_local.formatoptions:remove({ "o", "c", "r" }) end)
+  end,
+})
+
+-- =====================================================================
+-- markdown 只用 treesitter 出高亮，关掉 regex 语法
+-- 内置 syntax/markdown.vim 会 runtime! syntax/html.vim，单次打开 280KB
+-- 文档实测要 780 ms，而 treesitter 已覆盖同样的高亮范围
+-- =====================================================================
+augroup("MarkdownSyntax", { clear = true })
+-- 在 BufReadPre 就写入 b:current_syntax，synload 会看到它已存在而跳过加载
+autocmd({ "BufReadPre", "BufNewFile" }, {
+  group = "MarkdownSyntax",
+  pattern = { "*.md", "*.markdown" },
+  callback = function(args)
+    pcall(function() vim.b[args.buf].current_syntax = "markdown" end)
+  end,
+})
+autocmd("FileType", {
+  group = "MarkdownSyntax",
+  pattern = { "markdown", "markdown.pandoc" },
+  callback = function(args)
+    pcall(function() vim.bo[args.buf].syntax = "" end)
+    pcall(function() vim.b[args.buf].current_syntax = "markdown" end)
+  end,
+})
+
+-- =====================================================================
+-- 长文本文档自动换行（对齐旧配置行为）
+-- markdown / text 打开即 wrap，breakindent 让续行缩进对齐；
+-- gitcommit 同样 wrap，但保留 linebreak（英文提交信息按词边界折行）
+-- =====================================================================
+augroup("TextWrap", { clear = true })
+autocmd("FileType", {
+  group = "TextWrap",
+  pattern = { "markdown", "markdown.pandoc", "text" },
+  callback = function()
+    vim.opt_local.wrap = true
+    -- 中文为主，关闭 linebreak：它只在空白词边界折行，遇到行首 ASCII
+    -- 数字/符号（如 "1.2°C"）混排中文时，会把开头的 "1." 顶到独占
+    -- 一行、孤立符号掉行（2026-12-20 实测）。关掉后按列宽正常折行。
+    vim.opt_local.linebreak = false
+  end,
+})
+autocmd("FileType", {
+  group = "TextWrap",
+  pattern = "gitcommit",
+  callback = function()
+    vim.opt_local.wrap = true
+    vim.opt_local.linebreak = true
+  end,
+})
+
+-- =====================================================================
+-- 窗口尺寸调整时自动平衡
+-- =====================================================================
+augroup("ResizeSplit", { clear = true })
+autocmd("VimResized", {
+  group = "ResizeSplit",
+  command = "tabdo wincmd =",
+})
+
+-- =====================================================================
+-- markdown 里的 ~ 是「区间」，不是删除线
+-- 笔记里写「黄芪10~30g」，treesitter 的 markdown parser 一见到成对的 ~ 就把
+-- 中间整段标成 @markup.strikethrough，结果文字被划掉、颜色还变了。
+-- 这里把这个 capture 直接还原成正文样式。颜色方案切换时要重设一次，
+-- 否则新方案一加载又把 Strikethrough 装回来。
+-- =====================================================================
+local function plain_strikethrough()
+  pcall(vim.api.nvim_set_hl, 0, "@markup.strikethrough", { link = "Normal" })
+  pcall(vim.api.nvim_set_hl, 0, "@markup.strikethrough.markdown", { link = "Normal" })
+  pcall(vim.api.nvim_set_hl, 0, "markdownStrike", { link = "Normal" })
+end
+plain_strikethrough()
+augroup("PlainStrike", { clear = true })
+autocmd("ColorScheme", {
+  group = "PlainStrike",
+  callback = plain_strikethrough,
+})
+
+-- =====================================================================
+-- 120 列参考线只在代码类文件里画
+-- markdown 是中文长行笔记，一屏动辄几百列，那条竖线会一直压在正文中间挡字。
+-- =====================================================================
+augroup("ColumnGuide", { clear = true })
+autocmd("FileType", {
+  group = "ColumnGuide",
+  callback = function(args)
+    local ft = vim.bo[args.buf].filetype
+    local no_guide = {
+      markdown = true,
+      ["markdown.pandoc"] = true,
+      text = true,
+      help = true,
+      alpha = true,
+      qf = true,
+      lazy = true,
+      lazygit = true,
+    }
+    if no_guide[ft] then
+      vim.wo.colorcolumn = ""
+    else
+      vim.wo.colorcolumn = "120"
+    end
+  end,
+})

@@ -1,0 +1,95 @@
+return {
+  ---------------------------------------------------------------------
+  -- AI 补全
+  ---------------------------------------------------------------------
+  {
+    "github/copilot.vim",
+    -- 启动即加载（对齐旧版）：否则第一次进插入模式前 `:Copilot` 命令不存在，报 E492。
+    init = function()
+      vim.g.copilot_no_tab_map = true
+      vim.g.copilot_assume_mapped = true
+      vim.g.copilot_filetypes = { markdown = false, text = false, help = false }
+      -- 固定用本地捆绑的语言服务器与新版 Node，绕开 npx：
+      -- 注册表 PATH 里的 C:\Program Files\nodejs 是 v16.14.2（Copilot 要求 ≥22.0），
+      -- 默认 npx 路线会被老 Node 拉起，服务器启动即退出（status 1）。
+      vim.g.copilot_command =
+        'D:/neovim/data/nvim-data/lazy/copilot.vim/copilot-language-server/dist/language-server.js'
+      vim.g.copilot_node_command = 'C:/Users/Sameul/tools/nodejs-lts/node.exe'
+    end,
+    config = function()
+      -- 不用 <C-l>：它要给插入模式「光标右移」用（见 config/keymaps.lua）。
+      -- Copilot 补全只在插入模式生效，接受建议绑到 <C-]>。
+      -- copilot#Accept 正常会在返回序列末尾追加一个 \<End>（跳到行尾）。在 nvim
+      -- 0.12.6 里这个结尾 End 会被当成普通文本写进缓冲（残留 `<80>@7`，即 End 键
+      -- 码 80 40 37），而不是执行光标移动。这里用 Lua 包一层，按字节剥掉尾部 End；
+      -- 插入建议本身的 \<C-R>=...\<CR> 序列保持原样。注意不能用 vimscript 字符切片：
+      -- 0x80 是非法 UTF-8 字节，vimscript char2nr/索引会把它错位成 NUL。
+      local end_seq = vim.api.nvim_replace_termcodes('<End>', true, true, true)
+      local function accept_strip()
+        local res = vim.fn['copilot#Accept']('')
+        if type(res) == 'string' and #res >= #end_seq and res:sub(-#end_seq) == end_seq then
+          res = res:sub(1, #res - #end_seq)
+        end
+        return res
+      end
+      vim.keymap.set('i', '<C-]>', accept_strip, { expr = true, silent = true, nowait = true })
+    end,
+  },
+
+  ---------------------------------------------------------------------
+  -- 翻译
+  ---------------------------------------------------------------------
+  {
+    "voldikss/vim-translator",
+    cmd = { "Translate", "TranslateW", "TranslateR" },
+    config = function()
+      vim.g.translator_target_lang = "zh"
+      vim.g.translator_default_engines = { "bing", "google" }
+      vim.keymap.set("n", "<leader>wt", "<cmd>Translate<cr>", { desc = "Translate" })
+      vim.keymap.set("v", "<leader>wt", "<cmd>Translate<cr>", { desc = "Translate range" })
+    end,
+  },
+
+  ---------------------------------------------------------------------
+  -- 命令行行号预览
+  ---------------------------------------------------------------------
+  {
+    "nacro90/numb.nvim",
+    event = "VeryLazy",
+    -- 新版 numb 已把 show_cursor 改成 show_cursorline（默认 true），
+    -- 继续传 show_cursor 会被判为未知选项并弹警告
+    opts = { show_numbers = true, show_cursorline = true },
+  },
+
+  ---------------------------------------------------------------------
+  -- 增强 % 匹配（if/end、HTML 标签）
+  ---------------------------------------------------------------------
+  {
+    "andymass/vim-matchup",
+    event = { "BufReadPost", "BufNewFile" },
+    init = function()
+      vim.g.matchup_matchparen_offscreen = { method = "popup" }
+      vim.g.matchup_transmute_enabled = 0
+    end,
+  },
+
+  ---------------------------------------------------------------------
+  -- Bdelete（关 buffer 不关窗口）
+  ---------------------------------------------------------------------
+  { "moll/vim-bbye", cmd = { "Bdelete", "Bwipeout" } },
+
+  ---------------------------------------------------------------------
+  -- . 重复增强与 GitHub 链接
+  ---------------------------------------------------------------------
+  { "tpope/vim-repeat", event = "VeryLazy" },
+  { "tpope/vim-rhubarb", event = "VeryLazy" },
+
+  ---------------------------------------------------------------------
+  -- 大纲
+  ---------------------------------------------------------------------
+  {
+    "hedyhli/outline.nvim",
+    cmd = { "Outline", "OutlineOpen" },
+    opts = { symbols = { icons = {} }, outline_window = { width = 30, relative_width = true } },
+  },
+}

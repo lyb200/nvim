@@ -1,0 +1,132 @@
+/* markdown-preview.nvim (sammaji) 主题覆盖
+ *
+ * 用途：官方默认的 shadcn 主题在这里把引用块竖线、水平分割线、
+ * 页面左右边缘的 drag 指示线（.page-resizer::after）渲染成偏红色，
+ * 与原来 iamcco 版的灰色观感不一致。此文件把它们统一改成中性灰。
+ *
+ * 生效方式：在 plugins/markdown.lua 里设置
+ *   theme_css = vim.fn.stdpath("config") .. "/mkdp-theme.css"
+ * 服务端会把本文件作为 /_theme/theme.css 注入页面，且排在最后，
+ * 所以这里的变量优先级高于内置 globals.css。
+ */
+
+/* 浅色主题（系统为浅色时生效） */
+:root {
+  --border: oklch(0.88 0 0);
+  --input: oklch(0.88 0 0);
+  --ring: oklch(0.62 0 0);
+}
+
+/* 深色主题：页面根节点带 .dark */
+.dark {
+  --border: oklch(0.30 0 0);
+  --input: oklch(0.30 0 0);
+  --ring: oklch(0.42 0 0);
+}
+
+/* ------------------------------------------------------------------
+ * 下面三条是兜底：即使用户看到的红色不是来自上面那几个变量，
+ * 也直接把这三处元素钉成灰色。
+ * ------------------------------------------------------------------ */
+
+/* 引用块左侧竖线（> 引文） */
+.markdown-body blockquote {
+  border-left: 4px solid #4a4a4a !important;
+}
+
+/* --- 水平分割线 */
+.markdown-body hr {
+  border: 0 !important;
+  border-top: 1px solid #3a3a3a !important;
+}
+
+/* 页面左右两侧那条竖线（鼠标靠近边缘时才出现的拖拽指示线） */
+.page-resizer::after {
+  background: #4a4a4a !important;
+}
+
+/* 表格横向占满内容容器。
+ * 内置 markdown.css 把 table 设成 display:block、width:100%，块级表格列宽按内容
+ * 收缩，整表贴在左侧、右侧留空。这里改回 display:table，表格宽度撑满容器，
+ * 列按内容自动分配多余宽度。若想改成「按内容宽度居中」，把下面三行换成：
+ *   display: table; width: fit-content; margin: 0 auto;
+ */
+.markdown-body table {
+  display: table;
+  width: 100%;
+  table-layout: auto;
+}
+
+/* 表格第一列（行标签，如「剂量」「主证」）在单元格内上下垂直居中；
+ * 右侧多行的药材/证候内容保持默认顶对齐，只把标签列居中。 */
+.markdown-body table td:first-child,
+.markdown-body table th:first-child {
+  vertical-align: middle;
+}
+
+/* 长文本自动折行，避免单元格被长句或超长串撑出横向滚动条。
+ * 内置 markdown.css 给表格设了 word-break: keep-all（禁止在汉字间断行，
+ * 只能在空格/标点处断），这是连写药材串不换行的根因。这里在 table/td/th/p
+ * 各层覆盖回 normal：中文按字符断行；超长英文词/路径由 overflow-wrap:anywhere
+ * 在宽度不足时词内断开，把列压在容器内，整表始终不超出页面宽度。 */
+.markdown-body table,
+.markdown-body table td,
+.markdown-body table th,
+.markdown-body table td p,
+.markdown-body table th p {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------
+ * 打印 / 导出 PDF：强制白底黑字，隐藏页面控件（2026-12-20）
+ *
+ * 平时屏幕预览仍是深色主题（上面的 .dark 规则不变）。本段只在
+ * 打印媒体（@media print，含 Edge 无头 --print-to-pdf）下生效：
+ * 把 .dark 那套深色变量翻回浅色；表格、代码块、引用、链接等都走
+ * 变量配色，会自动跟着翻浅。同时去掉文件名标题栏、主题按钮、两侧
+ * 拖拽指示线这些非正文 UI。
+ * 回滚：删掉本段即可；改动前副本 mkdp-theme.css.bak-1220d。
+ * ------------------------------------------------------------------ */
+@media print {
+  html.dark {
+    color-scheme: light;
+    --background: #ffffff;
+    --foreground: #1f2328;
+    --card: #ffffff;
+    --card-foreground: #1f2328;
+    --popover: #ffffff;
+    --popover-foreground: #1f2328;
+    --primary: #1f2328;
+    --primary-foreground: #ffffff;
+    --secondary: #f6f8fa;
+    --secondary-foreground: #1f2328;
+    --muted: #f6f8fa;
+    --muted-foreground: #57606a;
+    --accent: #f6f8fa;
+    --accent-foreground: #1f2328;
+    --border: #d0d7de;
+    --input: #d0d7de;
+  }
+
+  body,
+  #page-ctn,
+  .markdown-body {
+    background-color: #ffffff !important;
+    color: #1f2328;
+  }
+
+  /* 隐藏非正文控件：文件名标题栏、主题切换按钮、两侧拖拽指示线 */
+  #page-header,
+  .header-actions,
+  .page-resizer {
+    display: none !important;
+  }
+
+  /* 链接在白底上用可读的深蓝，保留下划线 */
+  .markdown-body a {
+    color: #0969da;
+  }
+}

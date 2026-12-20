@@ -1,0 +1,66 @@
+-- blink.cmp：当前默认的补全引擎，和 nvim-cmp 并存。
+-- 由 config.cmp_backend 决定启用哪一个（现为 "blink"）。
+-- 回退 nvim-cmp：把 config/cmp_backend.lua 的默认值改成 "cmp"，或临时
+--   $env:NVIM_CMP = "cmp"
+return {
+  "saghen/blink.cmp",
+  -- main 分支已经滚到 v2（依赖还没发布的 saghen/blink.lib），这里锁在 1.x 稳定版
+  tag = "v1.10.2",
+  -- 只有选了 blink 才真正加载；nvim-cmp 那边用相反的 cond 让位
+  -- 按插入模式懒加载：实测 blink + LuaSnip 在启动阶段吃掉约 265 ms（占配置加载
+  -- 时间的 2/3，2026-12-18 实测）。改到 InsertEnter 后启动不再付这笔钱，
+  -- 代价是启动后第一次进插入模式会有一次性约 250 ms 的加载停顿，之后就没了。
+  -- CmdlineEnter 是给命令行补全的（blink 支持 cmdline），漏了它 : 里就没有补全。
+  event = { "InsertEnter", "CmdlineEnter" },
+  cond = function()
+    return require("config.cmp_backend") == "blink"
+  end,
+  dependencies = { "L3MON4D3/LuaSnip", "rafamadriz/friendly-snippets" },
+  config = function()
+    local luasnip = require("luasnip")
+    require("luasnip.loaders.from_vscode").lazy_load()
+    -- 沿用现有的 markdown 表格 snippet（LuaSnip 格式）
+    pcall(function() require("config.mdsnippets").setup(luasnip) end)
+
+    require("blink.cmp").setup({
+      -- 预设 + 按旧版 nvim-cmp 的习惯覆盖几处（旧版 user/cmp.lua 的映射）：
+      --   <C-y>  旧版就是"唤出补全"（<C-Space> 当年是注释掉的），照搬
+      --   <C-k>  insert 模式里是"光标上移"（config/keymaps.lua:83），签名帮助已由
+      --          lsp_signature.nvim 负责，这里整个让位，不抢键
+      --   <CR>   旧版是 confirm，这里用 accept
+      --   <Tab>  先展开/跳 snippet，再选补全项。snippet_forward 是 blink 内置命令，
+      --          自带守卫：补全弹窗可见时不展开（nvim 0.12 弹窗激活期间禁止改缓冲，
+      --          否则报 E565 "Not allowed to change text"）；弹窗隐藏且有可展开的
+      --          snippet 触发词时才走 expand_or_jump。不要再手写 luasnip.expand_or_jump。
+      keymap = {
+        preset = "default",
+        ["<C-y>"] = { "show", "show_documentation", "hide_documentation" },
+        ["<C-k>"] = { "fallback" },
+        ["<CR>"] = { "accept", "fallback" },
+        ["<Tab>"] = { "snippet_forward", "select_next", "fallback" },
+        ["<S-Tab>"] = { "snippet_backward", "select_prev", "fallback" },
+      },
+
+      appearance = { nerd_font_variant = "mono" },
+
+      completion = {
+        -- 和原来一样不显示 ghost text
+        ghost_text = { enabled = false },
+        documentation = { auto_show = true, auto_show_delay_ms = 400 },
+        menu = { draw = { treesitter = { "lsp" } } },
+      },
+
+      signature = { enabled = true },
+
+      sources = {
+        default = { "lsp", "path", "snippets", "buffer" },
+      },
+
+      snippets = { preset = "luasnip" },
+
+      -- Rust 二进制已手动放到 target/release/libblink_cmp_fuzzy.dll（1.9MB，走 gh-proxy 下载）。
+      -- prefer_rust：能用就用 Rust，加载失败自动回落到 Lua，不会因为缺二进制报错。
+      fuzzy = { implementation = "prefer_rust" },
+    })
+  end,
+}

@@ -1,0 +1,43 @@
+# ──────────────────────────────────────────────────────────────
+# Neovim 独立配置 · git 忽略规则
+# 进仓库：config/ docs/ launchers/（脚本/入口/ico）scripts/ build/源码/ fonts/ 与本地配色运行文件
+# 不进仓库：二进制内核/前端/桩 exe、插件/LSP/解析器、运行时产物、历史备份、本地令牌
+# ──────────────────────────────────────────────────────────────
+
+# 二进制内核 / 图形前端（新系统按 docs/README.md 部署说明下载安装）
+/bin/
+/neovide/
+/share/
+/lib/
+
+# 插件 / LSP 服务端 / treesitter 解析器 / 会话缓存 / 运行时临时（lazy 自动装，不进仓库）
+/data/
+/state/
+/cache/
+/run/
+
+# 本地配色插件 vim-deus：保留 colors/autoload/terminal 等运行文件，剔除截图
+/local/*
+!/local/vim-deus/
+/local/vim-deus/screencaps/
+
+# 聚焦桩 exe（二进制；C# 源码在 build/，新系统按源码重编译到 launchers/）
+/launchers/*.exe
+
+# build 下的原始 lnk 备份（归档类，不进仓库）
+/build/backup/
+
+# Copilot 本地授权状态（含 OAuth token，严禁入库；新系统授权后自动生成）
+/config/github-copilot/
+
+# 历史备份 / 测试产物 / 回滚副本（本地留档，不进仓库）
+/archive/
+
+# 临时文件与日志
+*.log
+*.swp
+*.swo
+*.tmp
+*.bak-*
+*.bak_*
+*.broken-*

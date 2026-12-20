@@ -1,0 +1,580 @@
+# D:\neovim 项目状态交接（STATUS）
+
+> **新会话请先读这个文件。** 它记录这套 Neovim + 输入法环境"现在是什么状态、为什么是这样、哪些是已证实的、哪些还没解决"。
+> 配套文档：`D:\neovim\docs\README.md`（安装、目录树、性能、回退、git 部署边界）。
+> 操作日志：`D:\neovim\docs\工作记录.md`（每次实际做了什么、结论与证据、遗留事项，按时间倒序）。
+> 最后更新：2026-12-20
+
+---
+
+## 0. 一句话现状
+
+旧版 Neovim 0.9 完整保留可随时用；新版 0.12.6 已可用，键位/插件已对齐旧版并补齐 0.11+ 新能力；输入法脚本负责"进编辑器强制英文态"；输入指示器有一个登录自检脚本，**但指示器"为什么开机后消失"的根因仍未确定**（见第 6 节，这是唯一未闭环的技术问题）。
+
+> **改动规范**：动任何配置/脚本/启动器/快捷方式前，必须先按 `README.md`「修改前备份与回滚规范」留改动前副本，改完无头校验并在本记录写清备份位置与回滚方法；多处改动按文件分别留备份。
+
+> **硬约束（用户 2026-12-20 明确要求）**：**禁止在 `M:\medical` 目录下创建任何文件或目录**（那是用户笔记库，误建可能损伤原文件）。mkdp `/files/` 路由虽以 `M:\medical` 为根，但测试样本一律不放这里；需要预览/打印测试时，把样本写在 `D:\neovim\archive\test\` 下，用 nvim 打开成 buffer，走 `/page/<bufnr>` 路由预览，不要写 M 盘。除既有文件的只读查看外，不对 `M:\medical` 做写操作。
+
+---
+
+## 1. 机器与显示环境
+
+| 项 | 值 |
+|---|---|
+| 系统 | Windows 10 专业版 **19045（22H2）** |
+| 显示 | **3840x2160，缩放 150%**（2026-12-19 由 175% 调整为 150%；本文其它小节里出现的 175% 数值是当时的历史记录） |
+| 显卡 | AMD Radeon(TM) Graphics |
+| 分辨率坑 | `.NET Screen.Bounds` 报的是**逻辑像素**（150% 下 2560x1440，175% 时 2194x1234），不是物理分辨率 |
+
+**截图规则（曾经踩坑导致误判"系统不让抓屏"）**
+
+- 一律用 `SetProcessDPIAware()` + `GetSystemMetrics(SM_CXSCREEN/SM_CYSCREEN)` 取物理尺寸；
+- 坐标按物理像素：任务栏 `y=2090..2160`，托盘右侧 `x≈2900..3840`；
+- 现成工具：`D:\neovim\scripts\shot.ps1`，支持 `-Rect x,y,w,h` 与 `-Hwnd`，越界自动裁到屏幕内，并打印实际截取范围。
+
+```powershell
+& "D:\neovim\scripts\shot.ps1" -Out D:\neovim\archive\test\a.png -Rect 2900,2090,940,70
+```
+
+---
+
+## 2. 双版本 Neovim
+
+| | 旧版（保留，不删） | 新版 |
+|---|---|---|
+| 内核 | `C:\nvim\bin\nvim.exe`（0.9.0） | `D:\neovim\bin\nvim.exe`（0.12.6） |
+| 配置 | `C:\Users\Sameul\AppData\Local\nvim` | `D:\neovim\config\nvim` |
+| 数据 | `C:\Users\Sameul\AppData\Local\nvim-data` | `D:\neovim\data\nvim-data`（lazy 在 `...\lazy`） |
+| state | 默认 | `D:\neovim\state\nvim-data` |
+| GUI | `C:\nvim\bin\nvim-qt.exe`（0.9 与新版共用） | 同左，另可选 Neovide（`D:\neovim\launchers\neovide.cmd`） |
+
+**新版手工启动必须带四个环境变量**，否则会读到旧配置：
+
+```powershell
+$env:XDG_CONFIG_HOME="D:\neovim\config"; $env:XDG_DATA_HOME="D:\neovim\data"
+$env:XDG_STATE_HOME="D:\neovim\state";  $env:XDG_CACHE_HOME="D:\neovim\cache"
+```
+
+**shada（历史记录/退出位置）**：`D:\neovim\state\nvim-data\shada\main.shada`。
+验证旧文件条数：
+
+```powershell
+& "D:\neovim\bin\nvim.exe" -u NONE -i NONE --headless "+rshada D:\neovim\state\nvim-data\shada\main.shada" "+lua print(#vim.v.oldfiles)" "+qa"
+```
+
+---
+
+## 3. 启动链路
+
+桌面快捷方式 `Neovim 0.12 nvim-qt.lnk` → `C:\Windows\System32\wscript.exe "D:\neovim\launchers\nvim-qt.vbs"`
+
+`nvim-qt.vbs`（UTF-16 LE + BOM）负责：
+
+1. 设四个 XDG 变量、`PATH` 前插 `D:\neovim\bin;C:\nvim\bin`；
+2. `RegRead HKCU\Software\nvim-qt\window-geometry` 失败才给 `--qwindowgeometry`（首次几何）；
+3. 无参数 → 跑 `focus-or-launch.ps1`（单实例）；有参数 → 先 `ime-check.vbs` + `gui-window-fix.ps1`，再 `sh.Run` nvim-qt。
+
+**注意**：`D:\neovim\launchers\nvim-qt.cmd` 已被火绒隔离删除，**不要再用 .cmd 做启动器**（见第 8 节）。
+
+### 3.1 两个前端的单实例聚焦/启动入口（2026-12-18）
+
+两套结构完全对称，只是目标进程名不同（`nvim-qt` / `neovide`）。**两个版本的 exe 对照，防止以后忘记：**
+
+| 前端 | 聚焦/启动 exe | 回退 ps1 | C# 源码 | 日志 |
+|---|---|---|---|---|
+| **nvim-qt**（qt 兜底，旧） | `D:\neovim\launchers\nvimfocus.exe`（4608B，x86 winexe） | `D:\neovim\scripts\focus-or-launch.ps1` | `D:\neovim\build\nvimfocus.cs` | 走 `focus-or-launch.ps1` 内逻辑 |
+| **Neovide**（主用，新） | `D:\neovim\launchers\neovidefocus.exe`（5120B，x86 winexe） | `D:\neovim\scripts\focus-or-launch-neovide.ps1` | `D:\neovim\build\neovidefocus.cs` | `D:\neovim\run\focus-neovide.log` |
+
+**exe 逻辑**：先找带主窗口的对应进程——存在则还原最小化、`BringWindowToTop`、合成 ALT 点击（`keybd_event 0x12` 下/上）提前景、`SetForegroundWindow`；不存在才回退跑下面的 ps1 冷启动。
+
+**ps1 冷启动（Neovide 版）**：找不到窗口时设五个 XDG 变量、跑 `ime-check.vbs`、`Start-Process` `neovide.exe --neovim-bin D:\neovim\bin\nvim.exe`（工作目录 `D:\neovim\run`），再隐藏起 `gui-window-fix.ps1 neovide`。
+
+**编译命令**（改源码后重编译）：`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:x86 /out:<out.exe> <source.cs>`，仅依赖 mscorlib。
+
+**HotkeyP 配置**：文件 `N:\tools\myHotKeyP.htk`（HotkeyP 文本配置，运行中由进程维护，勿手改热key码块）。现有两条 nvim 条目目标均为 `D:\neovim\launchers\neovidefocus.exe`（Neovide 单实例入口）；旧记录里的裸 `nvim-qt.exe` 热键条目已不存在。
+
+Neovide 热键目标填 `D:\neovim\launchers\neovidefocus.exe`（可替换上面的 qt 条目，或并列保留）。已实测：Neovide 入口冷启动起 neovide + 子 nvim；再跑一次快路径，实例数保持 1、未重复拉起，日志未追加。
+
+---
+
+## 4. 输入法脚本（`D:\neovim\launchers\输入法.ahk`）
+
+> 豆包输入法已于 **2026-12-19 升级到 1.2.0.15**（旧版 1.1.3.7 已清除，右键打不开设置的问题随之消失）。细节见 `工作记录.md` 当天条目。
+
+原文件名 `输入法与Neovide快捷键.ahk`，2026-12-17 改名为 **`输入法.ahk`**。改名时同步改了 4 处，缺一处就会坏：
+
+| 位置 | 内容 |
+|---|---|
+| 文件 | `D:\neovim\launchers\输入法.ahk`（UTF-8 带 BOM） |
+| 启动项 | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\输入法.lnk` → `AutoHotkey.exe "D:\neovim\launchers\输入法.ahk"` |
+| `D:\neovim\scripts\ime-check.vbs` | 拉起路径 + **WMI 匹配串 `输入法.ahk`**（原名匹配的是 ASCII `Neovide`，改名后会失配导致重复启动） |
+| 脚本头注释 | 文件/启动两行 |
+
+**职责**：① 新开的 nvim-qt/Neovide 窗口强制豆包英文态（同窗口切走再回来保持原状，状态记 `D:\neovim\state\ime-state.ini`）；② 敲字母时探测候选框校准中英态；③ 双击 Esc 手动切中英；④ 编辑器窗口内 Ctrl+L 改发右方向键。
+**日志**：`D:\neovim\run\输入法脚本.log`（含启动行、心跳、窗口切换、错误）。
+**解释器**：`C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe`。
+
+> 该脚本**不画任何屏幕提示**（无 ToolTip/Gui）。屏幕上那个"中/英"是 Windows 的输入指示器，与它无关。
+
+---
+
+## 5. 输入指示器（托盘里的"中/英"）
+
+**它是什么**：Windows 自己的托盘组件，窗口类 `TrayInputIndicatorWClass`，是 `Shell_TrayWnd > TrayNotifyWnd` 的子窗口，由 **explorer** 创建（不是 ctfmon）。
+
+**检测方法（可靠）**：
+
+```csharp
+// 必须用 C# 静态方法传 null；PowerShell 里 $null 传 string 参数会变成 ""
+FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowEx(..., "TrayInputIndicatorWClass")
+再 IsWindowVisible()
+```
+
+状态取值：`visible` / `hidden`（窗口在但隐藏）/ `absent`（窗口不存在）。
+
+**开关在哪**：设置 → 个性化 → 任务栏 → 通知区域 → **打开或关闭系统图标** → `输入指示`。
+（用 UIA 可达：`ms-settings:taskbar` → Hyperlink「打开或关闭系统图标」→ 名称 `输入指示` 的 TogglePattern 元素。）
+
+**关键发现：这个开关的状态不写在注册表里。** 把开关 On→Off→On 翻一遍，`HKCU\...\Explorer` 全子树、`HKCU\Software\Microsoft\Windows\Shell`、`HKCU\Control Panel` 对比**零处差异**，`TrayNotify` 键也没被创建。所以无法靠改注册表让它持久。
+
+**与 ctfmon 无关**：演练中杀掉 ctfmon，指示器窗口 hwnd 不变、依然可见。**不要再用"重启 ctfmon"当修复手段。**
+
+---
+
+## 6. 输入指示器自检（已部署，已演练通过）
+
+**文件**
+
+| 文件 | 作用 |
+|---|---|
+| `D:\neovim\scripts\ime-indicator-fix.ps1` | 主逻辑（UTF-8 带 BOM） |
+| `D:\neovim\scripts\ime-indicator-fix.vbs` | 隐藏窗口启动 powershell（UTF-16 LE + BOM） |
+| 启动文件夹 `输入指示器自检.lnk` | 每次登录跑一次 |
+| `D:\neovim\run\ime-indicator-fix.log` | 运行记录，>512KB 自动清空 |
+
+**逻辑**：探测 `TrayInputIndicatorWClass` →
+
+- `visible` → 只写一行日志退出（**绝大多数情况，无窗口、无闪烁**）；
+- `hidden` / `absent` → 打开 `ms-settings:taskbar`，进「打开或关闭系统图标」，把 `输入指示` 开关翻一次（等价于手动操作），复检，然后发 `WM_CLOSE` 关掉设置窗口。
+
+**演练记录（2026-12-17，证明修复分支真的有效）**：
+
+```
+15:24:58  登录自检：指示器缺失（hidden），开始用设置开关修复
+15:25:05  开关当前状态 = Off
+15:25:07  翻到 = On
+15:25:10  复检结果 = visible
+15:25:10  登录自检：已恢复
+```
+
+**仍未解决**：为什么开机后它会消失/隐藏。已知的排除项——不是进程崩溃（explorer/ctfmon/TextInputHost 全程无重启、事件日志无 Application Error）、不是快速启动（本机休眠不可用，快速启动实际不可用）、不是 ctfmon、不是注册表可写的开关。下一次它消失时，**先别手动点**，看 `ime-indicator-fix.log` 里那一行是 `hidden` 还是 `absent`、开关当时是什么状态——这行记录是定位根因的唯一线索。
+
+---
+
+## 7. Neovim 配置要点（新版）
+
+**路径前缀**：`D:\neovim\config\nvim\lua\`
+
+| 文件 | 内容 |
+|---|---|
+| `config/whichkey_spec.lua` | 键位总表（`act_n`/`act_v`/`act_s`/`act_bs`/`ctrl_groups`/`ctrl_keys`/`hints_only`/`groups`）；新增键必须登记到这里才能被 which-key 显示 |
+| `config/colors.lua` | render-markdown 六级标题底色（H1 `#355C7A` / H2 `#4F7A4F` / H3 `#40777A` / H4 `#6B5A80` / H5 `#4A6B85` / H6 `#66703A`，字色 `#EBDBA2`） |
+| `config/cmp_backend.lua` | 补全后端开关，`default = "blink"`，环境变量 `NVIM_CMP` 覆盖 |
+| `plugins/blink.lua` | blink.cmp，锁 `tag = v1.10.2`（main 已滚到依赖未发布的 v2），`prefer_rust`；Tab/S-Tab 用内置 `snippet_forward/backward`（弹窗可见不展开，避免 E565） |
+| `plugins/lsp.lua` | `vim.lsp.config()` + `vim.lsp.enable()` 新写法、LSP 折叠、`UserLspEnableRetry` |
+| `plugins/harpoon.lua` | harpoon2，`<leader>H` 标记、`<leader>u` 菜单 |
+| `plugins/editor.lua` | 含 vim-fugitive（`:gita` 依赖它，否则 E464） |
+| `plugins/files.lua` | 已删 registers.nvim 死 spec（which-key v3 自带寄存器面板） |
+| `queries/markdown_inline/highlights.scm` | **整份覆盖** runtime 的同类文件（无 `; extends`）。唯一改动：`full_reference_link` / `collapsed_reference_link` / `shortcut_link` 的 `[` `]` 不再 `conceal ""`。原因：笔记里 `[桂林古本·太阳病篇6.24]` 这类出处标注被 treesitter 解析成 shortcut_link，原查询把方括号隐藏了。行内真链接 `[文本](url)` 的隐藏行为保持不变。**注意：Neovim 升级后此文件不会自动跟新，需重新对照 runtime 版本比较一次。** |
+
+**两个最容易搞混的事实**
+
+1. **`<leader>` 是空格**（`init.lua` `vim.g.mapleader = " "`）。按空格出 leader 菜单；按反斜杠 `\` 出另一张表（`\f` 设文件类型、`\g` figlet、`\s` 替换、`\c` Ctrl 键速查…）。harpoon 的 `H`/`u` 在**空格**菜单里。
+2. **`foldmethod`/`foldexpr` 是窗口级选项**，必须用 `vim.wo`；`synmaxcol` 是缓冲级，必须用 `vim.bo`。
+
+### 7.1 外部命令依赖清单（2026-12-18 全量核对）
+
+核对方式：以 nvim-qt 实际继承的用户/系统注册表 PATH 为准（不按 agent 沙箱 PATH），逐个解析 `.exe/.cmd/.bat/.ps1`；LSP 单独查 `data/lsp_servers` 下的本地二进制。
+
+**A. 函数/键位直接调用（`config/functions.lua`、`config/runner.lua`、`config/livepreview.lua`）**
+
+| 命令 | 用途 | 状态 |
+|---|---|---|
+| figlet | `\g` 生成 ASCII 字符画 | OK（scoop，1.0-go） |
+| lazygit | `<leader>gg`/`<leader>tf` 终端 Git 界面 | OK（scoop） |
+| git | lazygit 兜底 `git status`、fugitive | OK（Git for Windows） |
+| gcc | CompileRun 编译 C | OK（choco mingw） |
+| g++ | CompileRun 编译 C++ | OK（choco mingw） |
+| python | CompileRun 运行 `.py`；runner 另硬编码 `tools/python312` | OK |
+| node | CompileRun 运行 JS；livepreview 硬编码 `tools/nodejs-lts`；Copilot LSP 已固定本地服务器 + `tools/nodejs-lts`（v26.15.0） | OK |
+| lua | CompileRun 运行 `.lua` | OK（scoop 5.5.0，本次新装） |
+| go | CompileRun `go run` | **缺失；按用户要求不装（不会用）** |
+| bash | CompileRun 运行 `.sh` | ✅ 已改用 Git Bash 全路径（`C:\Program Files\Git\bin\bash.exe`）；system32 占位程序不再被调用 |
+| `cmd.exe /c start` | `gx`、`sb/sw/sW`、livepreview 开浏览器 | 系统内置 |
+
+**B. Telescope / 搜索**
+
+| 命令 | 用途 | 状态 |
+|---|---|---|
+| rg | vimgrep / live_grep / media_files | OK（scoop） |
+| fd | find_files 后备查找命令 | OK（scoop） |
+| fzf | — | 已装但**未被调用**（fzf-native 未编译、已停用） |
+
+**C. LSP 本地二进制**（不在 PATH，在 `D:\neovim\data\nvim-data\lsp_servers`，9 个全部就位）
+
+`bashls`、`cssls`、`cssmodules_ls`、`html`、`jsonls`、`pyright`、`sumneko_lua`、`tsserver`、`yamlls` — 逐个路径实测 OK。
+
+**D. 格式化器（conform.nvim）**
+
+| 命令 | 用途 | 状态 |
+|---|---|---|
+| stylua | Lua 格式化 | OK（cargo bin） |
+| prettier | JS/TS/CSS/HTML/JSON/YAML/Markdown 格式化 | OK（npm 全局 `.cmd`） |
+
+**E. 已装但配置未调用**（不影响 nvim，仅记录）
+
+`yazi`、`zoxide`、`magick`（ImageMagick）、`sed`、`jq`、`unzip`、`7z`。注意 `system32\convert.exe` 是 Windows 磁盘格式工具，**不是** ImageMagick 的 convert；ImageMagick 走 `magick convert`。
+
+**缺口与注意事项**
+
+1. **go 缺失是有意保留**：用户不使用 Go，CompileRun 打开 `.go` 会提示不支持/找不到 go，属预期。
+2. **bash 已改走 Git Bash**：`system32\bash.exe` 是 WSL 占位程序（无发行版时报 `WSL_E_DEFAULT_DISTRO_NOT_FOUND`），`functions.lua` 的 CompileRun 已把 `.sh` 调用换成 Git for Windows 自带的 Git Bash 全路径。Git Bash 实测可跑 `.sh`（`uname -s` = MINGW64_NT）。若以后要在终端里直接用 `bash` 命令行，占位程序仍在 PATH 首位，需要另把 `C:\Program Files\Git\bin` 排到 system32 之前。
+3. **硬编码路径**：`runner.lua` 的 `tools/python312\python.exe`、`livepreview.lua` 的 `tools/nodejs-lts\node.exe`、`plugins/tools.lua` 的 Copilot 本地服务器路径与 `tools/nodejs-lts\node.exe` 本次实测存在；若以后整体挪走，RunSnip / LivePreview / Copilot 会启动失败，需同步改这几处。
+5. **Copilot 启动曾被老 Node 拖垮**：注册表 PATH 的 `C:\Program Files\nodejs\node.exe` 是 v16.14.2（Copilot 要求 ≥22.0），copilot.vim 默认 npx 路线被这个老 Node 拉起，服务器启动即退出（`process exited with status 1`）。已在 `tools.lua` 固定本地捆绑 `language-server.js` 与 v26 Node，绕开 npx 与老 Node。
+4. 翻译插件 `vim-translator` 依赖 python（bing/google 引擎走其自带脚本），python 已就位；未单独装 curl 依赖。
+
+### 7.2 Markdown 数学公式 / 化学式（2026-12-18 核实）
+
+浏览器预览 `sammaji/markdown-preview.nvim` **已内置 KaTeX 0.18.7 + mhchem**，不用另装插件、不用改配置；`plugins/markdown.lua` 现有 opts 无需加 math 开关。
+
+- 化学式：`$\ce{H2O}$`、`$\ce{Fe(CN)6^{4-}}$`、`$\ce{^{238}_{92}U}$`；块级用 `$$ ... $$`。
+- 数学行内 `$...$`，块级 `$$...$$`；`\(...\)` / `\[...\]` 也支持。
+- 内联 HTML 放行（`index.ts` `html: true`）：`H<sub>2</sub>O`、`x<sup>2</sup>`。
+- 校验依据：`app/src/lib/markdown/katex.ts:4` `import "katex/contrib/mhchem"`、`:146` `katex.renderToString`；仓库测试 `katex.test.ts` 用例 `render("$\\ce{H2O}$")` 断言 `.katex` 存在；运行中服务下发的 1.46MB bundle 检出 mhchem 8 处、katex 42 处。
+- 边界：`render-markdown.nvim` 只做 Markdown 结构渲染，**不跑 KaTeX、不识别 `\ce{}`**，编辑器内显示源码属正常；它只内置上标 Unicode 转换，没有下标表。要在缓冲区内也看排好的公式，需另装数学渲染就地渲染器（markview.nvim 此前因大文件跟手性差被移除，不建议轻易装回）。
+- 注意：`$` 两侧不能留空格；`H~2~O` 是 Pandoc/Typora 方言，本预览不识别且与删除线冲突，别用。
+
+**服务端二进制（2026-12-20 补装）**
+- 后端是 Rust 单二进制，首次/更新后由 `app/install.cmd` 直连 GitHub release 下载 `markdown-preview-win.zip` 到 `app/bin/`；本机直连 release 资产超时（API 通、下载不通），`app/bin` 为空时 `server_ready()` 返回假，报 "could not install the server binary"。
+- **为什么昨天正常、今天突然坏（根因时间线）**：12-19 晚 `.cloning` 事故把本插件目录清空重克隆，后经 gh-proxy 镜像 `--depth 1` 恢复源码（152 文件，目录 CreationTime 12-19 21:46:24 佐证）。镜像克隆只带 git 源码；`.gitignore` 第 83/88 行排除 `app/bin/`、`/target/`，**Rust 二进制不在 git 内**，没被恢复；本机 cargo 1.65.0 < 1.86 也不能本地编译。从事故后起 bin 即为空，因 `auto_start=0`、不手动开预览就不检查/下载，昨天剩余时间未触发、未暴露；今天重启后开 md 触发预览，插件才发现 bin 空并尝试下载，直连 GitHub 超时才报错。**不是今天重启或新改动引入**，是昨天事故遗留、今天触发预览才显现。
+- 已经 `gh-proxy.com` 镜像落地 `app/bin/markdown-preview-win.exe`（12.5MB，`--version` 0.3.1 与 Cargo.toml 匹配）；无头 `server_ready=1`；GUI 内 `:MarkdownPreview` 起服务、开浏览器已于 2026-12-20 用户目视确认正常。
+- **复发预案**：下次 lazy 升到新 tag，build hook 会再直连失败并清空 `app/bin`；届时重新经镜像下载同名 zip 解压到 `app/bin` 即可，或给该 spec 锁版本（同 blink v1.10.2）。
+- 速查样例：`D:\neovim\archive\test\chem-math-test.md`，`<leader>mp` 打开预览逐个看效果。
+
+### 7.2.1 预览表格排版（`mkdp-theme.css` 覆盖，2026-12-20）
+
+预览主题覆盖文件：`D:\neovim\config\nvim\mkdp-theme.css`，由 `plugins/markdown.lua` 的 `theme_css` 指向，服务端最后注入、优先级高于内置 `markdown.css`。现有三条表格覆盖规则：
+
+| 规则 | 作用 |
+|---|---|
+| `table { display:table; width:100%; table-layout:auto }` | 把内置 `display:block` 改回块级表格，整表撑满 900px 内容容器，列按内容分配多余宽度（2026-12-18 落地） |
+| `td/th:first-child { vertical-align:middle }` | 首列行标签（如「剂量」「主证」）在单元格内上下垂直居中；右侧多行内容仍顶对齐 |
+| `table, td/th, td/th p { white-space:normal; overflow-wrap:anywhere; word-break:normal; min-width:0 }` | 长句/连写长串在格内自动折行，表格不超出页面、不出横向滚动条 |
+
+**坑（长串不折行的根因，别再踩）**：内置 `markdown.css` 给 `.markdown-body table` 设了 `word-break: keep-all`，该值对中文**禁止在汉字间断行**，只能在空格/标点处断开。连写药材这类无空格、无标点的长串会被整串撑宽；覆盖规则必须打到 `table` 层级（td/th/p 各层）才能压住继承下来的 `keep-all`，只设在单元格上不生效。
+
+- 备份（同目录）：`mkdp-theme.css.bak-1220`（最初原始版）、`.bak-1220b`（垂直居中后、折行前）、`.bak-1220c`（折行规则加强前）。
+- 服务端端口随每次启动变化（本次为 **8928**，旧标签里的 8439 已失效）；预览在 nvim 内用 `<leader>mp` 打开即可，一般无需手动记端口。
+- 遗留：窄列下中文逐字折行，个别药名（如「杏仁」）可能被拆到两行；要按药名/词边界断行，需在 md 源文手动加空格或 `<br>`，CSS 无法识别"药名"边界。
+
+### 7.2.2 预览页导出 PDF（方案 A：Edge 无头打印，2026-12-20 实测）
+
+**选型依据**：本机核查无 pandoc / LaTeX(xelatex/pdflatex) / wkhtmltopdf / weasyprint / md-to-pdf；仅 Edge 可用（`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`，159.0.4402.72）。方案 A 复用 mkdp 已渲染好的预览页，直接用 Edge 无头 `--print-to-pdf` 导出，免装工具，样式与浏览器预览一致。
+
+**实测命令（命令行路径）**：
+
+```powershell
+& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --disable-gpu --no-first-run --no-pdf-header-footer --virtual-time-budget=6000 --user-data-dir="<临时 profile 目录>" --print-to-pdf="<输出.pdf>" "http://127.0.0.1:<mkdp端口>/files/file/<相对 M:\medical 根的路径>.md"
+```
+
+> 注意：`/files/` 路由指向 `M:\medical` 既有笔记库，**禁止为测试在 M 盘新建样本文件**（见顶部硬约束）；临时测试文档放 `D:\neovim\archive\test\`，用 nvim 打开成 buffer，走 `/page/<bufnr>` 路由预览。
+
+**实测结果（样本 `D:\neovim\archive\test\test-print.pdf`，2 页）**：标题层级、段落、加粗/斜体/行内代码/链接、无序与有序列表、引用块、表格、KaTeX 求根公式、mhchem 化学式（H₂O、Fe(CN)₆⁴⁻）、分隔线均正常渲染；表格折行正常、无横向撑破。
+
+**打印白底黑字样式（2026-12-20 追加）**：用户要求 PDF 底色为白。在 `mkdp-theme.css` 末尾加一段 `@media print`：把 `html.dark` 的深色 CSS 变量翻回浅色（白底 `#fff`、正文 `#1f2328`、浅灰边框 `#d0d7de`、浅灰底 `#f6f8fa`、链接深蓝 `#0969da`），表格/代码块/引用/链接都走变量配色自动翻浅；并 `display:none` 掉 `#page-header`、`.header-actions`、`.page-resizer`（文件名标题栏、主题按钮、两侧拖拽线不进 PDF）。该段只在打印媒体生效，**屏幕预览仍是深色主题不变**。无头实测 PDF 白底黑字、顶栏已隐藏、次页为白底留白。改动前备份 `mkdp-theme.css.bak-1220d`，回滚即删本段或还原备份。
+
+**关键坑（正文异步注入，别打空白页）**：mkdp 服务端返回的 HTML 壳不含正文，正文由前端 JS 经 WebSocket 拉取 buffer/磁盘文件后注入，KaTeX 再二次渲染。无头打印必须加 `--virtual-time-budget=6000`（给 JS 与公式留渲染时间）；不给预算会打到只剩壳的空白页。theme.css 由服务端每次请求读磁盘注入，改完无需重启预览。
+
+**手动路径两条**：
+- 浏览器内（最稳）：`<leader>mp` 打开预览 → 页面 `Ctrl+P` → 打印机选"另存为 PDF"→ 保存。白底黑字由上面的 `@media print` 样式自动生效；对话框里"背景图形"勾不勾都不影响白底。
+- 命令行：上一条无头命令；端口与 URL 段见 7.2.1（`/files/file/<相对 M:\medical 路径>`，图片在 `M:\medical\img\`）。
+
+**已知瑕疵**：PDF 卡片容器四周仍带一圈浅灰边框（`--border`），属正常打印边框；内容少的次页为白底留白。
+
+**未决**：是否落地为 nvim 命令/快捷键一键导出；长表格跨页、批量公式文档的无头表现尚未批量实测。
+
+### 7.2.3 编辑器折行：markdown/text 关闭 linebreak（2026-12-20）
+
+**现象**：行首是 ASCII 数字/符号、后接中文的混排行（如 `1.2°C这种基础问题……`）在 nvim 被碎断成 `1.` / `2°C…讲过的` / `°` 三截；纯中文大段段落折行正常。
+
+**根因**：`linebreak` 只在空白词边界折行，遇到行首 ASCII 数字/符号混排中文时断行点计算错误，把开头的 `1.` 顶到独占一行、孤立符号掉行。对照实测（同一缓冲）：`nowrap` 整行连续不拆；`wrap` + `linebreak` 碎断；`wrap` + 关 `linebreak` 按列宽正常折行、续行整齐。
+
+**改动**（保持 wrap 折行，用户选定）：`autocmds.lua` 的 `TextWrap` 组拆成两条——`markdown` / `markdown.pandoc` / `text` 局部 `wrap=true`、`linebreak=false`；`gitcommit` 保留 `wrap=true`、`linebreak=true`（英文提交信息按词折行）。全局 `options.lua` 的 `linebreak` 默认值未动，由 markdown/text 局部覆盖。
+
+- 备份（同目录）：`autocmds.lua.bak-1220e`、`options.lua.bak-1220e`（options 实际未改，备份冗余留档）。回滚：还原备份，或把局部 `linebreak` 改回 `true`。
+- 代价：关掉 linebreak 后英文长词可能在词内被折断；本配置以中文笔记为主，可接受。
+- 生效前提：改配置后需重启 nvim（或重 source autocmds.lua 并重触发 FileType），已打开的旧缓冲不会自动套用新局部选项。
+
+### 7.3 列表续行与有序列表重排（2026-12-18）
+
+**bullets.vim**（`plugins/markdown.lua` init）只管续行与空行，自带重排关闭：
+
+| 开关 | 取值 | 作用 |
+|---|---|---|
+| `bullets_line_spacing` | `2` | 条目之间留一空行（1=紧贴，2=一行空行）；回车续条时上一条与新条中间插空行 |
+| `bullets_renumber_on_change` | `0` | 关闭 bullets 自带整表重排（它是整表从 1 重编，不做"前面保号、后面顺延"，删除也不触发）；编号连贯交给下面的自定义模块 |
+
+**自定义连贯重排模块**：`lua/config/markdown-list.lua`（`init.lua` 里 `require("config.markdown-list").setup()`）。
+
+- 触发：`TextChanged` / `TextChangedI` / `InsertLeave` / `BufWritePost`，400ms 防抖；插入或删除条目后自动把同一缩进的同级数字条目重编为 1,2,3,...。
+- 边界：只认 `^\s*\d+\. ` 数字条目；字母（`a.`）、罗马（`I.`）嵌套子项不动；一行空行容忍（配合 spacing=2），两行及以上空行、非条目正文、缩进变化都算列表边界，两个列表互不干扰。
+- 保护：`b:big_file` 与 >60000 行跳过；回写期间置 `md_list_renumbering` 标志防递归重排。
+- 无头实测：中间插入后重复编号 → 重编为 1,2,3,4；删除跳号（1,3）→ 重编为 1,2；双空行分隔的第二列表保持 1,2 不被牵连。
+- 性能实测（3 万行 / 2.87MB，无头 3 轮）：取整缓冲 5.5–6.5ms、重排 2.4–2.6ms，仅停顿 400ms 后跑一次；按键路径只做 ft 判断 + 排防抖定时器，不扫缓冲。结论：不明显影响大文件编写速度，**保留不回退**。大文件在取行前返回：`b:big_file`（≥7MB）或 >60000 行。
+- 手动重排仍可用 bullets 的 `gN` / `:RenumberList`（选区 `:RenumberSelection`），同样从 1 起编。
+- 空条目上再回车仍退出列表（`bullets_delete_last_bullet_if_empty` 默认 1，未改）。
+- 回退到条目紧贴：`bullets_line_spacing` 改回 `1`；关掉自定义自动重排：注释掉 `init.lua` 里的 `markdown-list.setup()`。
+
+### 7.4 `gd` 跳转慢的定位（2026-12-18）
+
+- `gd` = `vim.lsp.buf.definition`，`gD` = declaration，都是 LspAttach 挂的 **buffer 本地映射**（`plugins/lsp.lua`）；映射层无歧义等待，`gd/gD` 是叶子映射，没有更长的 `g` 前缀键冲突。
+- 实测 lua buffer 挂两个客户端：`lua_ls` + `GitHub Copilot`；只有 `lua_ls` 的 `definitionProvider=true`，Copilot 不响应 definition，跳转请求只发给 lua_ls。
+- 耗时拆解（headless 实测）：客户端 attach 就绪约 **280ms**；**预热后**定义请求 **1ms**，不快不慢。
+- 慢集中在 **lua_ls 冷启动预加载工作区库**：一次启动预加载 407 个库文件，其中 338 个来自 lazy 插件源码（mason.nvim 194、nvim-treesitter 79、lazy.nvim 65），67 个 runtime；definition 请求排队在整轮预加载之后。服务器日志里单次 `textDocument/definition` 记到 **4.49s**，`semanticTokens/full` **6.12s**、`semanticTokens/range` **5.09s**。
+- 结论：这是 **LSP 冷启动索引**造成的等待，不是 Neovim 映射、which-key 或 Neovide 前端卡顿；索引完成后再按 gd 是毫秒级。
+- **已落地优化（2026-12-18，方案②）**：LspAttach 里对 `lua_ls` 摘掉 `semanticTokensProvider` 能力，不再请求语义高亮全量/区间上报，减少和 definition 抢线程的重活；语法高亮仍由 treesitter 负责。无头校验：lua_ls 客户端 `semanticTokens=nil`，新日志里无 `semanticTokens/full|range` 请求；hover/诊断/折叠等其余能力未动。
+- **已落地优化（2026-12-18，方案①）**：收窄 lua_ls 的 `workspace.library`。原配置把 `nvim_get_runtime_file("", true)` 全量喂给 lua_ls，每个 lazy 插件源码都进库，冷启动 Loading workspace 加载 2519 个文件、gd 排队其后。改为只过滤路径含 `/lazy/` 的插件目录；配置根目录**保留在 library**（仅 25 个 lua，开销可忽略）。最终保留 runtime、site、lib、vim-deus、matchit、config 共 6 个目录，磁盘统计保留 213 个 lua、排除 3767 个 lazy 插件 lua。另加 `workspace.ignoreDir`（tests/spec/test/examples/benchmark/fixtures/.github）在工作区与库扫描中一并剔除噪音目录。**代价**：配置里跳转到插件源码、悬停/补全插件 API 签名不可用；配置自身跨文件跳转与 `vim.*` 类型提示仍在。
+- **配置根为何必须留在 library（曾踩的回归）**：本配置目录没有 `.git`/`.luarc.json`/`stylua.toml` 等 root 标记（上游 lua_ls root_markers 不含 `init.lua`），lua_ls 处于 `<fallback>` 作用域，配置模块不会被整树当工作区扫描，只能靠 library 索引。一度把配置根也移出 library，结果在 `init.lua` 的 `require("config.options")` 上按 gd 提示 `no locations found`。恢复配置根进 library 后，无头实跳返回 1 个位置 `lua/config/options.lua`。此场景配置并未同时是工作区，故不会出现 #3189 所说的 duplicate-doc-field 重复扫描。
+- **源码核实的关键事实（server 3.19.2，`script/workspace/loading.lua`、`workspace.lua`）**：
+  - 库文件在启动时**全部参与编译**，没有按需懒加载；想保留数千插件源码就无法省掉这段冷编译。
+  - `workspace.maxPreload` **只统计工作区文件**，对库目录不起上限作用，靠它挡不住插件库扫描。
+  - `workspace.ignoreDir`（.gitignore 语法）**同时作用于工作区与库目录**，是"保留库目录时剔除子目录"的唯一杠杆；本版本 library 条目不支持按目录内嵌排除 glob。
+  - `workspace.preloadFileSize`（KB，默认 500）跳过超大文件，但只在已加载文件上判断，保留默认以免丢掉 runtime 元定义。
+- 备注：headless 下 lazy 插件未上 RTP，预加载文件数无法在无头环境复现实测；加载量以磁盘目录统计为准。无头校验：模块 `require('plugins.lsp')=true`，runtime 13 目录中 lazy 7 被排除、配置根保留，library 保留 6 目录；`config.options` 的 definition 请求返回 `lua/config/options.lua`。
+
+### 7.5 状态栏（lualine）（2026-12-19）
+
+- 最终布局（按用户确认，恢复改动前的新版原样，非旧 0.9 样式；后又确认去掉状态栏文件名），见 `plugins/ui.lua`：
+  - `lualine_a = { "mode" }`；`lualine_b = { branch, diagnostics, diff }`；`lualine_c = {}`（文件名已移除，文件名由顶部 bufferline 显示）；`lualine_x = { "encoding", "fileformat", "filetype" }`；`lualine_y = { "progress" }`；`lualine_z = { "location" }`。
+  - 主题 `auto`。
+  - 分支图标沿用旧版金色 `#E8AB53`（高亮组 `SLGitIcon`，仅图标着色、分支名默认色）；分支图标码位 U+E725（Lua 字节 `\238\156\165`），已在 AgaveNFMono 字体 cmap 内。
+  - 诊断组件 `diagnostics`：`sources=nvim_diagnostic`，`sections={error,warn}`，`always_visible=true`（0 也常显 ×/!），`colored=true`（错误红、警告黄），`padding=1`，`update_in_insert=false`；图标与数字之间不留空格，符号用 `icons.diagnostics.Error/Warning`。
+  - 间距：`branch`/`diff`/`diagnostics` 均 `padding=1`（默认，组件间留一格空隙，避免粘连/色块压图标）；分支图标串内部不留空格（`%#SLGitIcon#<glyph>%*`）。顺序：分支 → 诊断 ×/! → 改动计数 +/~/-。
+  - **qt 诊断图标变大压数字（2026-12-19）**：qt 原用比例版 `agave Nerd Font`，其 F057/F071 字形边界越界（xMax 1755 > 字宽 1024，Mono 版为 0..1024），图标被放大并压住数字；Neovide 用 Mono 版 AgaveNFMono 无此问题。已把 qt `guifont` 改为 `AgaveNFMono:h18`（与 Neovide 同源 Mono 构建），数字字宽两边一致，正文行宽不受影响。
+- diff 计数：
+  - **自定义函数组件**（非内置 `"diff"`）：内置组件只在计数 >0 时渲染；这里手写函数，**0 也常显**（同诊断 ×/!）。符号 `+`(新增) `~`(修改) `-`(删除)，不用方框 nerd 图标；`padding=1`。
+  - 配色用自定高亮组：`SLDiffAdd` 绿 `#7ee787`、`SLDiffChange` 琥珀黄 `#e5c07b`、`SLDiffDelete` 红 `#ff7b72`（在 `config` 里 `nvim_set_hl` 定义）。
+  - 取数读 gitsigns 状态字典 `vim.b.gitsigns_status_dict`：`added`→added、`changed`→modified、`removed`→removed；字典缺失按 0 计。
+  - **弃用 lualine 自带 git diff 作业**：本机 `core.autocrlf=true`，该作业把 CRLF/LF 警告打到 stderr，`on_stderr` 直接清空计数缓存，改动计数整段消失。
+- 校验：
+  - 无头 `require('plugins.ui')=true`，lualine 加载成功。
+  - 字体 cmap 核对：诊断图标 F057(Error)/F071(Warning) 在 AgaveNFMono 内；diff 计数已改用默认 `+ ~ -`，不再用 git nerd 图标。
+  - 无头复现 VeryLazy 流程（打开脏文件 → 触发 `User VeryLazy`）：gitsigns 自动挂载，字典 `added=2, changed=1, removed=0`，配置与挂载流程正常。
+  - 字段名以 `gitsigns/status.lua` 为准：`added/changed/removed/head/root/gitdir`，无 `modified`，modified 对应 `changed`。
+  - 非仓库/未挂载文件三类计数按 0 显示（常显）；真实改动数依赖 gitsigns 挂载后写字典。
+- Neovide 计数已确认正常：重启后状态栏显示新增/删除计数（实测 11 / 16），gitsigns 挂载、字典取数在 Neovide 侧工作正常；此前无头流程验证也通过。
+- GUI 外观需重启 Neovide/qt 窗口后目视确认。
+
+### 7.6 中文输入法预编辑（拼音）（2026-12-19，Neovide 侧已接线，待目视验收）
+
+**现象**：新版 nvim 0.12.6 里豆包输入法打字看不到拼音预编辑，直接上屏汉字；搜狗正常；用户反馈 Neovide、qt 两侧都缺。
+
+**已核实（无头/配置侧）**
+- nvim 选项：`imdisable=false`、`iminsert=0`、`imsearch=-1`、`imcmdline=false`，配置里没有任何禁用 IME 的设置；新 `autocmds.lua` 也未挂 `imdisable`。
+- qt 前端二进制：`D:\neovim\nvim-qt\nvim-qt.exe` 不存在，实际回退到 `C:\nvim\bin\nvim-qt.exe`（旧 0.9 时代 nvim-qt GUI），`--nvim` 指向新内核 `D:\neovim\bin\nvim.exe`。
+- Neovide 0.17.7（二进制 2026-12-06）；无 `config.toml`；二进制内检出 `preedit_handler`/`commit_handler` 字符串，API 存在。
+- AHK `输入法.ahk` 只管理中英态与候选框探测，热键 `~` 不屏蔽按键，未拦截 preedit，已排除。
+
+**已落地（Neovide 侧）**
+- 装插件 `sevenc-nanashi/neov-ime.nvim`，spec 在 `lua/plugins/ime.lua`，`cond` 仅 Neovide 加载（`vim.g.neovide ~= nil`）；插件目录 `D:\neovim\data\nvim-data\lazy\neov-ime.nvim`。
+- 插件原理：把 Neovide 内置空操作的 `neovide.preedit_handler` 换成自研 extmark 渲染，`commit_handler` 仍走 `nvim_input()`；高亮组 `NeovImePreedit`(→Pmenu)/`NeovImePreeditSelected`(→PmenuSel)。
+- **真实 Neovide 自检通过**：启动后比对挂载的 handler 即本插件函数，不是 Neovide 内置空操作默认值；**用户已在 Neovide 窗口目视确认拼音内联显示、上屏正常**（2026-12-19）。临时自检 autocmd 与 `state/ime-diagnostic.txt` 已删除，`ime.lua` 现为干净 spec。
+- 该 API 要求 nvim ≥ 2025-12-02 nightly；本机 0.12.6 稳定版插件版本检查通过。
+
+**过程事故（已修复）**
+- 一次无头加载触发 lazy 安装缺失插件，GitHub 直连反复失败，在 lazy 根目录留下三个零字节 `.cloning` 标记（`blink.cmp`/`render-markdown.nvim`/`markdown-preview.nvim`）。lazy 据此把这三个目录判定为缺失并清空重克隆，克隆又失败，目录被删空。
+- 处置：删除 `.cloning` 残留标记，经 `gh-proxy.com` 镜像 `--depth 1` 手动恢复三个插件目录（render-markdown 147 / markdown-preview 151，`lua`/`plugin` 就位）。以后若再遇插件"启动被清空"，先查 lazy 根目录有无 `.cloning` 残留。
+- **blink.cmp 后续重建（2026-12-19 晚）**：首次恢复的副本不完整，且为 main/v2 快照引用了未恢复的独立依赖 `saghen/blink.lib`，导致 `require('blink.lib')` 报 lazy 错误。已按标签 `v1.10.2`（commit 78336bc，自带 fuzzy 下载器、不依赖 blink.lib）干净重建（187 文件），并恢复 release 预编译 Rust fuzzy 库到 `target/release/`；误装的 blink.lib 依赖与目录已移除。无头验证 `impl=rust`、原生库已加载。
+
+**未决 / 遗留**
+- **Neovide 侧配置/插件/开关/handler 均正常**（2026-12-19 晚复查）：冷启动自检 `g:neovide=true`、`g:neovide_input_ime=true`、neov-ime 已加载、`pe_match/ch_match=true`。挂在 `config/autocmds.lua` 末尾的临时自检 autocmd 与产物 `state/ime-check.txt` 已于 2026-12-20 清理；无头校验 `autocmd_load_ok`。
+- **"豆包↔搜狗互切"已核实不由 AHK 实现**（2026-12-19 22:46）：用户确认是两个输入法互切、触发键为系统 Ctrl+Shift/Alt+Shift。逐查在跑 AHK（`输入法.ahk`/`win-memo.ahk`）、HotkeyP `myHotKeyP.htk`、全部 `.vbs` 启动链、本地与旧备份脚本——**均无互切代码**；`输入法.ahk` 只管中英态记账。系统快捷键绑定正常：`Language Hotkey=1(Alt+Shift)`、`Hotkey=1(Alt+Shift)`、`Layout Hotkey=2(Ctrl+Shift)`；预加载布局 1=0804、2=0409；豆包 `ImeService.exe`、搜狗进程在跑。nvim 配置未绑 Alt+Shift/Ctrl+Shift 复合键（仅 normal `<C-s>` 签名帮助、命令行 `<C-S>` sudo 保存）。
+- **重启后全部恢复（2026-12-20 用户目视确认）**：输入指示器、Ctrl+Shift 豆包↔搜狗互切、Alt+Shift 中英切换、新版 nvim 内豆包拼音 preedit 四项均恢复正常。**根因未定论**：静态层全部正常（nvim IME 选项、AHK/HotkeyP/vbs 无互切实现、系统快捷键绑定与语言列表正常、neov-ime handler 已挂载），重启即复位，现象更像运行时 TSF 会话或输入法进程状态卡住（焦点/输入法上下文/候选窗残留），而非配置缺陷。昨天自动化发键被暂停（CU_PAUSED），没抓到现场崩溃或异常进程证据，不写死根因。若复发：先看 ctfmon/TextInputHost/IME 进程是否异常、指示器是 hidden 还是 absent；配置无需回改。
+- **qt（nvim-qt）侧**：neov-ime 只服务 Neovide API，不作用于 qt；qt 预编辑由 Qt 原生绘制。重启后用户未单独报 qt 异常。
+- 旧版 `InsertEnter noimdisable / InsertLeave imdisable`：新内核默认即 `noimdisable`，行为等价，无需回迁。
+- **坑（裸启动回退旧配置，2026-12-19 已修三处入口）**：不经包装脚本裸起前端，进程没有四个 XDG 环境变量，`stdpath` 回退到 `C:\Users\Sameul\AppData\Local\nvim`（旧配置）与 `...\nvim-data`（旧 packer start 67 个 0.9 时代插件），被新 0.12.6 内核自动挂 RTP 后崩溃——报错为 `query.lua:775 Overriding existing predicate has-ancestor?`（E5113），连带 ts-autotag / context-commentstring / ts-rainbow 连环 E5108，底部 `Press ENTER`。
+  - 已修的三处裸入口：① 任务栏 `neovide.lnk` 裸 `neovide.exe` → `D:\neovim\launchers\neovidefocus.exe`；② 任务栏 `nvim-qt.lnk` 裸 `C:\nvim\bin\nvim-qt.exe` → `D:\neovim\launchers\nvimfocus.exe`；③ `.txt` 关联 `Applications\nvim-qt.exe` 命令裸 exe → `wscript.exe //nologo "D:\neovim\launchers\nvim-qt.vbs" "%1"`。备份在 `D:\neovim\archive\lnk-backup\lnk-1219\`。
+  - 实测：两个聚焦桩冷启动子内核均为 `D:\neovim\bin\nvim.exe`；带 XDG 加载真实配置 RTP 无 AppData 泄漏（`NO_APPData_LEAK_REALCFG`）。
+  - **另一条同类坑**：经桌面控制句柄直接 `getApp(neovide.exe)` 会由宿主线程另起一个**不带 XDG 环境变量**的 Neovide，同样回退旧配置弹旧 packer/treesitter 报错；正常入口必须走 `neovide.cmd` / `focus-or-launch-neovide.ps1` / `neovidefocus.exe`。
+
+### 7.7 命令行预填充映射必须 silent=false（2026-12-20）
+
+**现象**：按 `\f`（`:set filetype=`）时已进入命令行模式，但命令行空白；点击页面或敲任意字母后，`:set filetype=` 才浮现。`\s` 早期是同样现象。
+
+**根因**：`whichkey_spec.lua` 的 `set_list()` 把所有条目统一注册成 `silent=true`。`<silent>` 对末尾带 `<cr>`、当场执行完的命令无影响；但对「rhs 以 `:` 开头、不带回车、留在命令行等用户继续输入」的预填充映射，会抑制映射结束时的首次重绘——命令已填入命令行缓冲、模式已切到 command，只是屏幕没画出来，等下一个输入事件触发 redraw 才显示。与 `keymaps.lua` 里 `\s`（显式 `silent=false`）、`options.lua` `lazyredraw=false` 是同一类「映射灌字符期间/结束不重绘」问题。
+
+**改动**：`set_list()` 自动分类——rhs 是字符串、首字符为 `:`、不含 `<cr>`（大小写不敏感）判为预填充，`silent=false`；其余保持 `silent=true`。全表仅此 `\f` 一条属预填充。
+
+- 备份 `whichkey_spec.lua.bak-1220f`；回滚：还原备份，或把 `set_list` 里 `silent` 改回恒 `true`。
+- 无头核对：`\f` `silent=0`；`\w` / `\W` / `\Sc`（带 `<cr>`）仍 `silent=1`。
+- 生效：重启 nvim，或重 source `whichkey_spec.lua` 并重触发映射注册。用户重启后目视确认 `\f` 命令行即时显示，问题已好（2026-12-20）。
+
+---
+
+## 8. 踩过的坑（别再犯）
+
+| 坑 | 现象 | 正确做法 |
+|---|---|---|
+| 显示缩放 175% | 截图为黑/只截到四分之一 | 用 `shot.ps1`，坐标一律物理像素 |
+| PowerShell 传 `$null` 给 `string` 参数 | `FindWindowEx` 匹配不到（变成空串双条件匹配） | 在 C# 里传 `null`，或在 PS 里用 `[NullString]::Value` |
+| 火绒 | `D:\neovim` 下新建 `.cmd`（含隐藏 powershell 尤甚）被隔离，启动器"时好时坏" | 用 `.vbs` 启动器；信任区已由用户添加并实测生效；隔离区残骸只能用户手动清 |
+| `.ps1` 编码 | 含中文但无 BOM → `powershell.exe` 5.1 按 ANSI 读，报 `Unexpected token '}'` | 含中文的 ps1 必须 UTF-8 **带 BOM** |
+| `.vbs` 编码 | 路径含中文读不出 | 必须 UTF-16 LE + BOM |
+| `VimLeavePre` 里 `wshada!` | oldfiles 被写成残本（实测 100 → 1） | **绝不能加回来**，只在 headless 时 `shadafile="NONE"` |
+| `vim.lsp.enable()` 时机 | `root_dir` 为函数的 server（ts_ls）不挂载 | 用 `UserLspEnableRetry` 在 BufReadPost/FileType 重试（幂等） |
+| `blink.get_lsp_capabilities()` | 不含 `foldingRange`，LSP 折叠静默失效 | 用 `make_client_capabilities()` 打底再合并 |
+| ctfmon | 以为重启它能修输入指示器 | 无效，指示器是 explorer 建的 |
+| 启动耗时用 `--cmd "qa!"` | `qa!` 在读配置之前就执行，量到 40 ms 内核时间，被当成"配置启动 48 ms"写进 README | 用 `-c "qa!"`（VimEnter 之后才退出），或读 GUI 侧的 VimEnter 时刻 |
+| `defaults.lazy = false` | 看着像启动慢的元凶，实测改成按需加载后耗时 **零变化**（413/400 vs 403/410） | 别在默认值上折腾；贵的是显式标了 `lazy = false` 的插件，逐个改它们的 `event/cmd` |
+| 懒加载补全插件但忘了能力表 | blink 改 `event = "InsertEnter"` 后，`lsp.lua` 启动时仍 `require("blink.cmp")` 取 capabilities，等于把整个引擎又拉回来，265 ms 一点没省 | 能力挪到 `before_init(params, config)` 里合并：启动只放 `make_client_capabilities()`，客户端真要起来时 `require("lazy").load` 再 `require` blink 覆盖 `params.capabilities` |
+| headless 里验 `InsertEnter` | `-c 'startinsert'` 不进插入模式（`nvim_get_mode().mode` 仍是 `n`），误判"懒加载没生效" | 用 `vim.api.nvim_feedkeys("i", "x", false)`，再 `sleep 400m` 后查 `package.loaded` |
+| nvim-qt 命令行 | `nvim-qt --nvim <内核> --cmd "..."` 弹框 `Unknown option 'cmd'` | nvim-qt 自己解析参数，给 nvim 的东西必须放 `--` 之后 |
+
+### 启动耗时怎么量（复用姿势）
+
+```powershell
+# 内核 + 配置完整加载：跑 3 次，读最后一行的 NVIM STARTED（--startuptime 是追加写，先删文件）
+$env:XDG_CONFIG_HOME="D:\neovim\config"; $env:XDG_DATA_HOME="D:\neovim\data"
+$env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
+& "D:\neovim\bin\nvim.exe" --headless --startuptime su.txt -c "qa!"
+
+# GUI 三前端（窗口出现 / VimEnter），3 轮取中位数，测完自动关窗口
+& "D:\neovim\archive\test\bench-gui.ps1"
+```
+
+拆账的办法：`--startuptime` 里按自身耗时排序看 Top 25；`sourcing init.lua` 的自身耗时太大时，说明时间花在没被日志记录的 Lua 执行里（lazy 的 spec 求值、插件 `config` 函数），此时改用「配置副本 + 单项改动」的 A/B 法：拷一份配置到 `_test\prof`，把 `XDG_CONFIG_HOME` 指过去，一次只改一处，每次跑 2 轮看差值。2026-12-18 的 265 ms 定位就是这么来的——直接读日志是查不出来的。
+
+---
+
+## 8.5 目录归类与 git 部署（2026-12-20）
+
+背景：原根目录散落一批脚本 / 入口 / 文档，不便 git 同步与换新系统部署。2026-12-20 按类归置，根目录只留运行时目录与必要入口。
+
+**新目录归属**
+- `docs/`：README.md、STATUS.md、工作记录.md（三份交接文档集中于此）。
+- `launchers/`：外部可直接点到的入口——两个聚焦桩 exe、`neovide.cmd`、`nvim.cmd`、`nvim-qt.cmd`/`nvim-qt.vbs`、`win-n.vbs`、`输入法.ahk`、`neovim.ico`。
+- `scripts/`：内部辅助 ps1/vbs/ahk（`focus-or-launch*`、`gui-window-fix`、`ime-check`、`ime-indicator-fix`、`launch-helper`、`launch-focus`、`install-plugins`、`shot`、`neovide-frame.ahk`、`.gitconfig-mirror`）。
+- `build/`：两个桩 exe 的 C# 源码 + lnk 备份。
+- `archive/`：历史备份、测试产物、回滚副本（本地留档，git 忽略）；本次迁移前完整回滚备份在 `archive\rollback-1220\`（根目录 42 文件副本、原始 lnk、注册表导出、`MANIFEST.md` 映射与回滚步骤）。
+- 运行时目录 `bin/ neovide/ share/ lib/ data/ state/ cache/ run/ fonts/ config/ local/` 位置不变。
+
+**git 范围（`.gitignore`）**
+- 纳入：`config/ docs/ launchers/ scripts/ build/ fonts/` 与 `local/vim-deus` 运行文件（截图剔除）。
+- 排除：`bin/ neovide/ share/ lib/ data/ state/ cache/ run/ archive/` 及日志 / 备份。
+- 部署边界与新系统还原步骤见 README「git 同步与新系统部署边界」。
+
+**回滚**：按 `archive\rollback-1220\MANIFEST.md` 的原始→目标映射把文件还原到根目录，并还原 lnk / 注册表原值；旧桩 exe 版本在 `root-copy` 与 `lnk-orig`。
+
+## 9. 未决事项
+
+1. **输入指示器根因未定**（第 5/6 节）。下次消失时先取日志，再动手。
+2. 火绒隔离区还有两条 `nvim-qt.cmd` 残骸未清（只能用户在火绒界面手动删/信任；直接删 Quarantine 文件会让其数据库对不上）。
+3. 旧版独有、未迁到新版的键位：`<F9>`（synID）、`<M-f>/<M-d>/<M-u>`、`<C-N>`（打开 `~/Notes/`）、normal 模式 `<C-\>` 切终端、`gt`/`gy`/`mx`、`<2-LeftMouse>`。用户未要求补。
+4. `<leader>tt` 与 vim-table-mode 的 tableize 潜在冲突，用户未表态。
+5. 多实例同时退出时 shada 仍是"后退出者整体覆盖"（Neovim 本身不合并）。
+6. `wk-lsp.png` 那次 `\l` 菜单未渲染，原因未查（不影响使用）。
+7. CompileRun 的 `.sh` 已改走 Git Bash（不再调 system32 WSL 占位程序）；`go` 有意不装。外部命令全量清单见 7.1。
+8. **状态栏 GUI 目视验收（2026-12-19）**：lualine 多轮改动（去文件名、诊断常显、diff 0 常显、配色与间距、qt 诊断图标改 Mono 字体）无头加载均通过；qt 图标放大/压数字问题用户已确认好转。临时空目录 `D:\neovim\archive\test\diagrepo\` 被系统句柄（疑火绒/索引器）锁定，删除报 in use，锁释放后再删。
+9. **中文输入法预编辑（2026-12-19，见 7.6；2026-12-20 重启后恢复）**：Neovide 侧已接 neov-ime.nvim，自检确认 preedit/commit handler 已挂载；重启后用户目视确认行内拼音、Ctrl+Shift 互切、Alt+Shift 中英切换均正常。根因未定论（静态配置正常，重启复位）。qt（nvim-qt）侧未单独实测，neov-ime 不作用于 qt，若缺需另查 Qt 预编辑链路。
+9. **Neovide 与 nvim-qt 显示对齐（排查中，2026-12-18）**：两边共用同一份 D: 配置。**已实测对齐**：背景均为 `#2C323B`、主题同为 deus、正文色 `#ebdbb2`、字号与行距一致（行坐标两边逐行对齐）、拉丁/等宽字形笔画等重（GDI 同字号渲染两边笔画占比均 3.0%），标题色块/正文/引用/代码配色同一套 `colors.lua`。`.md` 双击关联 nvim-qt（ProgId `Applications\nvim-qt.cmd`）；桌面与任务栏的 Neovide 快捷方式现均指向 `D:\neovim\launchers\neovidefocus.exe`（单实例入口，冷启动经 `focus-or-launch-neovide.ps1` 带 `--neovim-bin D:\neovim\bin\nvim.exe`）。Windows 应用主题浅色（`AppsUseLightTheme=1`），nvim 已强制 `background=dark`；`neovide_background_color` 0.16.0 已移除（设了无效）。
+
+**残留差异（已修复，2026-12-18）**：Neovide 里中文一度笔画粗、偏块面、偏亮；拉丁字母、背景、配色、字号无差别。根因：AgaveNFMono 不含 CJK，中文由 Neovide(DirectWrite) 系统回退面兜底，而回退面选择不稳定，随机落到偏粗的无衬线面——这正是"有时中文偏细、重启又变粗"的间歇现象来源。
+
+**已落地的修复**：`options.lua` Neovide 分支 guifont 改为 `AgaveNFMono,SimSun`（字号后调为 `:h18`，当前值见 7.4 与变更记录），把中文兜底固定为宋体常规面，与 nvim-qt(Qt) 回退到的字面笔画粗细/亮度对齐。逗号列表必须写在字号冒号之前（`AgaveNFMono,SimSun:h18`，不是 `AgaveNFMono:h18,SimSun`），否则第二个家族会被解析成字号参数。
+
+**实测笔画占比/亮度**（同一份 `theme-check.md`，正文+列表常规行带，像素亮度阈值 200）：
+   - nvim-qt：文字占比 6.64%，平均亮度 171.6
+   - Neovide + SimSun：6.98%，172.9（与 qt 基本一致）
+   - Neovide + 微软雅黑（对照，未采用）：10.66%，185.7（明显偏粗偏亮）
+
+**源码/日志确认**：Neovide `FontOptions::parse` 按逗号拆分并保留全部回退家族（源码含 `Fira Code Mono,Console` → 2 家族测试）；默认 guifont `Cascadia Code,Cascadia Mono,Consolas,Courier New,monospace` 在日志里被解析成 5 个家族。shaper 逐簇查 charmap，列表里第二个家族会为缺字 CJK 兜底。**先前"逗号回退被 nvim 丢弃、只保留首个家族"的判断有误，已更正。**
+
+**仍未调通的通道**（本机 Neovide 0.17.7 + nvim 0.12.6）：
+   - guifont 的 `#h-`(hinting)/`#e-`(edging) 后缀：实测被收窄，FontOptions 的 `hinting` 始终 `Full`、`edging` `AntiAlias`（parser 虽支持 `#h-slight/normal/none`，但下发后未生效）。
+   - Neovide config.toml `[font]` 表（`%APPDATA%\neovide\config.toml`、`%LOCALAPPDATA%\neovide`、XDG config、显式 `NEOVIDE_CONFIG` 均试过）：未覆盖 nvim guifont 下发的字体；TOML `[[font.normal]]` 数组表结构也未生效。最终走 guifont 逗号列表这条可用通道。
+   - 已装中文字面：微软雅黑(Regular/Light/UI)、宋体/新宋体、黑体、楷体、等线、Noto Sans SC(VF)。
+
+**仍可控的 Neovide g: 项**：`neovide_theme`/`neovide_opacity`/`neovide_normal_opacity`/`neovide_scale_factor`/`neovide_text_gamma`/`neovide_text_contrast`。当前中文粗细/亮度已对齐 qt，未再调 text_gamma/contrast。
+
+10. ~~Copilot 编辑器内授权~~ **已完成（2026-12-18）**：编辑器内 `:Copilot setup` 走设备码流程，浏览器确认授权，日志显示本地服务器已连上 CAPI。网页版登录态原本不继承，需编辑器内单独授权；令牌由语言服务器自行持久化（不在 D:\neovim 配置目录内）。残留告警：`/models` 响应里 `decisions` 能力字段与捆绑服务器的 typebox 模式不匹配，`lsp.log` 有一条 `Failed to parse /models response from CAPI`；属模型列表/聊天选模型相关的非致命告警，不影响代码补全（ghost text）。旧 npx 路线的 `CERT_HAS_EXPIRED`（淘宝源证书过期）日志来自改配置前的会话，固定本地服务器后已不再出现。
+
+11. **eob 占位符列已修复（2026-12-18）**：空文件正文以下每行最左出现一列绿色卷曲占位字形。根因：`options.lua` 原写 `opt.fillchars.eob = " "`，vim.opt 对子选项的纯空格值会被丢弃，读回 `&fillchars` 长度为 0，eob 回退成默认占位符。已改为整串赋值 `vim.o.fillchars = "eob: "`（实测读回 `len=5 [eob: ]`），Neovide 下正文以下空白，不再画占位列。注意：`vim.opt.fillchars.eob = " "` 这种写法在本机 0.12.6 写不进去，别再用。
+12. **主用前端切 Neovide 后的待决残留**（未删，等用户拍板）：
+    - 冗余惰性脚本 `D:\neovim\archive\neovide-ctrl-l.ahk`：内容与主 `输入法.ahk` 第五节完全重复，不在启动项、不运行，可删。`archive\old-scripts\` 下另有同名备份。
+    - `.md` 双击仍关联 qt：UserChoice ProgId=`Applications\nvim-qt.cmd`，命令 `"D:\neovim\launchers\nvim-qt.cmd" "%1"`。UserChoice 带 Hash 保护，手改注册表 ProgId 会被系统重置，需在"打开方式/默认应用"里改到 `neovide.cmd`。
+    - qt 兜底脚本/快捷方式仍保留：`nvim-qt.cmd`、`nvim-qt.vbs`、`focus-or-launch.ps1`、`launch-focus.vbs`、`launch-helper.vbs`、`win-n.vbs`、`nvimfocus.exe`，桌面 `Neovim 0.12 nvim-qt.lnk` → `nvim-qt.vbs`。
+    - 主 `输入法.ahk` 的 `EditorApps` 与第五节 `#HotIf` 仍同时列 `neovide.exe`、`nvim-qt.exe`；qt 兜底保留时无害，弃用 qt 后可去掉 `nvim-qt.exe` 条目。
+
+13. **Neovide 启动报 `Invalid method: nvim_exec2` 已修复（2026-12-18）**：
+    - **报错根因**：任务栏固定的 `neovide.lnk` 原本裸指向 `D:\neovim\neovide\neovide.exe`，既没带 `--neovim-bin`，也没走设置 XDG 环境变量的包装脚本。Neovide 找不到指定内核时回退到 PATH 上的 `nvim`，而持久 Machine PATH 只有旧内核 `C:\nvim\bin`（0.9.0-dev，**无 `nvim_exec2`**，pcall=false），于是桥接 RPC 调用被拒，弹框 `Failed to launch neovim runtime: Invalid method: nvim_exec2`。新内核 `D:\neovim\bin\nvim.exe`（0.12.6）该方法 pcall=true。
+    - **实测排除**：D 盘内 `neovide.cmd`、`focus-or-launch-neovide.ps1`、`bench-gui.ps1` 均带 `--neovim-bin`；桌面快捷方式、HotkeyP 条目、qt 各 vbs/cmd 也都显式指定新内核；注册表 `Applications\neovide.exe` 打开命令走 `neovide.cmd`；机器上只有一个 neovide.exe。唯一裸入口就是任务栏那个固定快捷方式。
+    - **已落地修复**：
+      1. 任务栏 `neovide.lnk` 与桌面 `Neovim 0.12.lnk` 都改指到 GUI 子系统桩 `D:\neovim\launchers\neovidefocus.exe`（无控制台），冷启动经 ps1 设 XDG 变量 + 传 `--neovim-bin`；原 lnk 备份在 `archive\lnk-backup\lnk-1219\`。
+      2. 持久用户环境变量 `NEOVIM_BIN=D:\neovim\bin\nvim.exe`（Neovide 官方支持的内核覆盖项，对应 `--neovim-bin`），即使某条路径漏传命令行参数也不会回退旧内核。
+      3. `D:\neovim\bin` 已前置进用户 PATH。注意：Machine PATH 里 `C:\nvim\bin`（旧 0.9 内核）仍排在前，裸跑 `nvim` 解析到的仍是旧内核；此项需管理员权限才能重排/移除，但已被 `NEOVIM_BIN` 兜底，Neovide 不再受影响。
+    - **启动闪窗定性**：报错那次一闪而过的窗口，是回退旧内核时旧 nvim 短暂拉起的控制台；修复后新内核不再被拉起。经 focus 桩冷启动实测，所有辅助进程（ps1、ime-check.vbs、gui-window-fix.ps1）窗口句柄均为 0（隐藏），无新增可见控制台。唯一仍可能短暂出现控制台的是注册表「打开方式」里走 `neovide.cmd` 的文件双击（.md 默认仍关联 qt cmd），属遗留兼容路径。
+    - **复测**：两条入口冷启动，子进程均为 `D:\neovim\bin\nvim.exe --embed -p`，首页 dashboard 为 D 盘配置、页脚 `Neovim v0.12.6`，无报错弹窗。
+
+14. **裸启动回退旧配置崩溃（2026-12-19 已修三处入口）**：裸起前端无 XDG 环境变量，config/data 回退 AppData 旧目录，旧 0.9 packer start 插件被新 0.12.6 内核挂 RTP 崩溃（详见 7.6 坑）。已修任务栏 neovide/nvim-qt 两个固定项与 `.txt` 关联命令；旧 0.9 内核与旧 packer 目录保留未动。遗留：未来若再新建裸 nvim/neovide 快捷方式，仍可能复现；排查同类报错先查进程命令行与是否带 XDG。
+
+15. **目录归类迁移后 GUI 冷启动待人工验收（2026-12-20）**：文件已按类归入 `docs/ launchers/ scripts/ archive/`，内部路径、桩 exe、lnk、注册表均已同步改新位置。已通过的校验：无头加载配置 `cfg_ok`、exit 0；22 个链路引用文件 Test-Path 全部 OK；注册表无旧根路径残留。**尚未人工目视**：任务栏两个桩、桌面 nvim-qt vbs 入口、启动项输入法 ahk 与指示器自检、双击 `.md`/`.txt` 关联是否都能正常拉起编辑器。
+16. **HotkeyP 热键条目目标待核对**：HotkeyP 配置文件（`.htk`/ini）未定位到，不在程序目录与 `HKCU\Software\HotkeyP`。若其热键条目仍指向旧根目录桩 exe，迁移后会拉起失败，需在 HotkeyP 界面把目标改到 `launchers\neovidefocus.exe` / `launchers\nvimfocus.exe` 新位置。
+
+---
+
+## 10. 变更记录
+
+- 2026-12-20：修 `\f` 命令行预填充延迟显示（结论记 7.7）。`whichkey_spec.set_list()` 统一 `silent=true`，导致 `:set filetype=` 这类留在命令行等输入的预填充映射首次不重绘，命令已填入但空白，按键/点击后才浮现。改为按 rhs 自动分类：裸 `:` 开头且不带 `<cr>` 的条目 `silent=false`，其余保持 silent。无头核对 `\f` silent=0、带 CR 条目仍 silent=1。备份 `whichkey_spec.lua.bak-1220f`。
+- 2026-12-20：修 nvim 编辑器折行碎断（结论记 7.2.3）。行首 ASCII 数字/符号混排中文（如 `1.2°C…`）被 `linebreak` 拆成 `1.`/`2°C…`/`°` 三截；对照 nowrap 连续、wrap+linebreak 碎断、wrap+nolinebreak 正常。`autocmds.lua` TextWrap 组拆分：markdown/markdown.pandoc/text 局部 `linebreak=false`（wrap 保留），gitcommit 保留 `linebreak=true`；全局 options 未动。备份 `autocmds.lua.bak-1220e`、`options.lua.bak-1220e`（options 未改）。重启 nvim 后生效。
+- 2026-12-20：mkdp 打印 PDF 翻白底黑字（结论记 7.2.2）。`mkdp-theme.css` 末尾加 `@media print` 段：深色变量翻浅色（白底黑字、浅灰边框/底、深蓝链接），隐藏文件名标题栏/主题按钮/两侧拖拽线；只影响打印媒体，屏幕预览仍深色。无头实测 PDF 白底黑字、顶栏隐藏、次页白底留白。备份 `mkdp-theme.css.bak-1220d`，回滚删本段或还原。
+- 2026-12-20：mkdp 预览页导出 PDF 方案 A 实测跑通（结论记 7.2.2）。本机无 pandoc/LaTeX/wkhtmltopdf/weasyprint/md-to-pdf，复用预览页用 Edge 159 无头 `--print-to-pdf` 导出；样本含标题/列表/引用/表格/KaTeX/mhchem，PDF 全部正常渲染、深色主题保留、表格折行正常。关键坑：正文 JS 经 WebSocket 异步注入，无头须加 `--virtual-time-budget=6000` 等渲染完，否则空白页。本轮未改配置/脚本，临时样本与浏览器 profile 已清理；样例 PDF 留 `D:\neovim\archive\test\test-print.pdf`。未决：是否做一键导出命令/快捷键。
+- 2026-12-20：mkdp 预览表格排版两处落地（结论记 7.2.1）。① 首列行标签（剂量/主证）垂直居中；② 长文本自动折行，修连写药材串被撑出页面的问题。根因：内置 `markdown.css` 表格 `word-break:keep-all` 禁止汉字间断行，规则须打到 table 层级覆盖。改前备份 `.bak-1220/.bak-1220b/.bak-1220c`；最小复现页 + 真实预览（端口 8928）实测折行生效、无横向滚动；无头 `load_ok`。
+- 2026-12-20：Okular 不记住窗口大小/位置（上游已知 bug，bugs.kde.org 420402 仍 REPORTED、437010 为 duplicate，无官方开关）。定位为通用窗口记忆脚本 `win-memo.ahk` 的自动贴边在窗口刚出现时把初始几何裁小并写入记忆。给脚本加每程序开关 `nosnap`（ini 对应小节写 `nosnap=1` 即只记忆不贴边）与 `SNAP_GRACE_MS=2500`（新窗口 2.5 秒内不贴边）；`win-memo.ini` 的 `[okular.exe|Qt691QWindowIcon]` 已置 `nosnap=1`。备份：`win-memo.ahk.bak-20261220`。补充（09:57，用户纠正前提：实际是**重启后**位置丢失、尺寸由 Okular 自己记得）：`nosnap` 程序的还原窗口放宽到 **15 秒/30 次**，且这 15 秒内不写盘，防止把程序自摆的坐标记成用户意图。实测三组几何均能精确还原（误差 ≤11px 属边框）。其他只想记忆、不想被贴边改尺寸的程序，同样在 ini 对应小节加一行即可。
+- 2026-12-19：修复 blink.cmp 报 lazy 错误（补全引擎起不来）。事故后副本不完整，且为 main/v2 快照引用了未恢复的独立依赖 `saghen/blink.lib`，`require('blink.lib')` 失败。按标签 `v1.10.2`（commit 78336bc，自带 fuzzy 下载器、不依赖 blink.lib）经镜像干净重建（187 文件）；恢复 release 预编译 Rust fuzzy 库 `x86_64-pc-windows-msvc.dll`（SHA256 86979ab6…，1.88MiB）到 `blink.cmp/target/release/libblink_cmp_fuzzy.dll` + `.sha256` + `version=v1.10.2`；移除误装的 blink.lib 依赖与目录。无头验证 `setup_ok`、`impl=rust`、原生库已加载，完整启动 67 插件无报错。注意：无头校验勿跑 `lazy.sync`（会判缺失并清空重克隆，重演 `.cloning` 事故）。
+- 2026-12-19：修复裸启动入口回退 C 盘旧配置（结论记 7.6）。根因：裸前端无 XDG 环境变量，config/data 回退 AppData 旧目录，旧 0.9 packer start 67 个插件被新 0.12.6 内核挂 RTP 崩溃（treesitter 谓词重复 E5113，ts-autotag/context-commentstring/rainbow 连环 E5108）。修三处：任务栏 neovide.lnk → `neovidefocus.exe`、任务栏 nvim-qt.lnk → `nvimfocus.exe`、`.txt` 关联命令 → `nvim-qt.vbs`；备份 `backup\lnk-1219\`。两桩冷启动子内核均为 D: 0.12.6，真实配置 RTP 无 AppData 泄漏。HotkeyP 旧裸 nvim-qt 热键条目已不存在（3.1 已订正）。
+- 2026-12-19：Neovide 接入 neov-ime.nvim 修拼音 preedit（结论记 7.6）。新增 `lua/plugins/ime.lua`（cond 仅 Neovide 加载）；插件经 gh-proxy.com 镜像克隆到 lazy 目录。真实窗口自检：`neovide_global=true ime_module=true preedit_match=true commit_match=true`。过程中无头 lazy 安装失败留下三个 `.cloning` 标记，导致 blink.cmp/render-markdown.nvim/markdown-preview.nvim 被清空，已镜像恢复。待目视验收；qt 侧未实测。
+- 2026-12-19：qt 诊断图标改 Mono 字体（结论记 7.5）。qt `guifont` 由比例版 `agave Nerd Font:h18` 改为 `AgaveNFMono:h18`，修诊断图标字形越界导致的放大/压数字。
+- 2026-12-19：diff 计数 0 也常显（结论记 7.5）。内置 diff 组件 >0 才渲染，改为自定义函数组件，三类计数 0 也显示；配色落到自定高亮组 SLDiffAdd/Change/Delete。
+- 2026-12-19：diff 计数配色区分（结论记 7.5）。显式指定 diff_color：新增绿 `#7ee787`、修改琥珀黄 `#e5c07b`、删除红 `#ff7b72`，不再依赖主题取色。
+- 2026-12-19：间距回调 + 诊断前移（结论记 7.5）。`padding=0` 导致色块压图标、组件粘连，改回 `padding=1`；顺序调整为 分支 → 诊断 ×/! → 改动计数。
+- 2026-12-19：诊断上色 + 间距收紧（结论记 7.5）。诊断 `colored=true`（错误红、警告黄）；branch/diff/diagnostics 均 `padding=0`，图标与数字之间不留空格，分支图标串两端去空格。
+- 2026-12-19：诊断常显 + 计数符号改回默认（结论记 7.5）。补回旧版诊断组件（×/! 常显、只列 error/warn）；diff 计数弃用方框图标，改默认文字 `+ ~ -`，`padding=0` 收紧间距。
+- 2026-12-19：分支图标改金色（结论记 7.5）。按旧版 SLGitIcon 把分支图标着色为 `#E8AB53`，仅图标着色、分支名默认色；码位 U+E725，字体 cmap 内。
+- 2026-12-19：状态栏去掉文件名（结论记 7.5）。用户确认完全移除状态栏 `filename`（文件名由顶部 bufferline 显示），`lualine_c` 置空；保留恢复后的新版原样布局与默认彩色。Neovide 计数重启后实测正常（11/16）。
+- 2026-12-19：状态栏布局按用户确认恢复改动前新版原样（结论记 7.5）。放弃此前对齐旧版 0.9 的重排，回到 `a=mode / b=branch+diff+diagnostics / c=filename(path=1) / x=encoding+fileformat+filetype`，默认彩色；diff 计数仍走 gitsigns 字典取数。Neovide 不出计数列为未决，需运行时诊断。
+- 2026-12-19：状态栏 diff 计数二次修正（结论记 7.5）。用户重启后仍看不到增/改/删计数；定位为 lualine 自带 git diff 作业在 `core.autocrlf=true` 下被 stderr 的 CRLF 警告清空缓存。改为 `diff` 组件 `source` 读 gitsigns 状态字典（`changed`→modified），绕开内置作业；临时脏仓库实测字典 `added=2/changed=1/removed=0`，无头 `require('plugins.ui')=true`。GUI 重启窗口后确认。
+- 2026-12-19：状态栏（lualine）对齐旧版布局（结论记 7.5）。新版原 `lualine_c` 用 `filename, path=1` 长路径挤掉了 git 分支/改动；改为旧版 `a=mode+branch`、`b=diagnostics`、`c=签名提示`、`x=diff+spaces+filetype`、`y=progress`、`z=location`，状态栏移除 filename/encoding/fileformat。无头 `require('plugins.ui')=true`，lualine 加载成功；GUI 外观重启窗口后确认。
+- 2026-12-18：核对并修正 `options.lua` 过时注释。字体注释里旧的 `:h15`/`h17` 与实际 `h18` 不符；“Neovide 只认 HKLM 系统级族名”是过度断言（实测 HKCU 用户级 `agave Nerd Font` 这台机器没被 Neovide 加载，改用 HKLM 同源 `AgaveNFMono`，按观察结果表述）；剪贴板注释“0.12 Windows 内置、无需外部 provider”不准确，实测仍由 PATH 里的 win32yank provider 提供。guifont 实际值未动：Neovide `AgaveNFMono,SimSun:h18`，qt `agave Nerd Font:h18`。
+- 2026-12-18：定位 `gd` 跳转慢并落地两项优化（结论记 7.4）。映射层/前端无卡顿；慢在 lua_ls 冷启动预加载工作区库，原配置把全量 RTP 喂进 `workspace.library`，加载 2519 个文件、definition 排队其后，服务器日志单次 definition 4.49s、semanticTokens 6.12s；预热后定义请求 1ms。② LspAttach 摘掉 lua_ls `semanticTokensProvider`，不再请求语义高亮上报；① 收窄 `workspace.library`，仅过滤 `/lazy/` 插件目录（3767 个），配置根保留在 library（25 个 lua），保留 runtime、site、lib、deus、matchit、config 共 6 目录；另加 `workspace.ignoreDir` 剔除测试/示例噪音目录；代价是跳转/悬停插件源码与 API 签名不可用。回归记录：一度把配置根也移出 library，因无 root 标记、lua_ls 处 `<fallback>` 作用域，配置模块只能靠 library 索引，导致 `require("config.options")` 上 gd 提示 no locations found；恢复后无头实跳返回 `lua/config/options.lua`。源码核实：库文件启动全量编译、无按需懒加载；`maxPreload` 只管工作区文件、挡不住库目录；`ignoreDir` 同时作用于工作区与库目录。无头校验：模块加载 `require('plugins.lsp')=true`，lazy 7 排除、配置根保留，保留 6 目录。
+- 2026-12-18：markdown-list 性能评估后保留。3 万行/2.87MB 无头基准：取整缓冲 5.5–6.5ms、重排 2.4–2.6ms，400ms 防抖后单次运行；按键不扫缓冲，big_file/>60000 行取行前跳过。不影响大文件编写速度，不回退；仅保留 bullets 空行特性作为备选回退方案。
+- 2026-12-18：修 markdown-list 定时器报错。原共享 `timer` 在防抖重排时重复 `timer:close()`，对已处于 closing 态的定时器再 close 抛 `handle ... is already closing`（`o` 开新行触发 TextChangedI 时复现）。改为按缓冲区分存定时器表，`close()` 包 pcall，回调里清条目；无头复测无该错误。
+- 2026-12-18：有序列表连贯重排改为自定义模块。bullets.vim 自带重排只支持整表从 1 重编、删除不触发，满足不了"插入后续 +1、删除后续 −1、序号连贯"；新增 `config/markdown-list.lua`，autocmd 在编辑停顿 400ms 后把同级数字条目重编 1..n，插入/删除都触发；字母/罗马子项与双空行分隔的列表不受影响。bullets 侧 `renumber_on_change=0` 保留，`line_spacing=2` 保留。无头实测中间插入、删除跳号、列表边界三组场景通过。
+- 2026-12-18：bullets.vim 列表续行行为调整。`plugins/markdown.lua` init 加 `bullets_line_spacing=2`（上一条目与回车续出的新条目中间留一空行，有序/无序通用）与 `bullets_renumber_on_change=0`（已有编号不整表重排，新条目只在当前编号上自增，下面条目保持原数字）。无头实测：`1. 第一条` 回车后为 `1. 第一条` / 空行 / `2. ` / `3. 第三条`（原 3 未变）；无序 `- ` 同样插空行。需要手动重排编号时用 `:RenumberList`（gN）。若想回到条目紧贴，把 line_spacing 改回 1。
+- 2026-12-18：核实 Markdown 化学式/数学公式能力。浏览器预览 sammaji 插件已内置 KaTeX 0.18.7 + mhchem（`katex.ts` 引入 `katex/contrib/mhchem`，运行 bundle 实测含 mhchem/katex），直接写 `$\ce{H2O}$` 即可排上下标、离子、同位素、反应式；行内 `$...$`、块级 `$$...$$`；内联 HTML `<sub>`/`<sup>` 放行。编辑器内 render-markdown 不渲染公式，显示源码属正常。速查样例落 `_test\chem-math-test.md`，能力说明记 7.2。
+- 2026-12-18：浏览器预览表格改为横向占满。内置 `markdown.css` 把 `.markdown-body table` 设成 `display:block; width:100%`，块级表格列宽按内容收缩、整表贴左、右侧留空；`mkdp-theme.css` 覆盖为 `display:table; width:100%; table-layout:auto`，表格撑满 `#page-ctn`（max-width 900px、居中）容器，列按内容分配多余宽度。想改成「按内容宽度居中」：主题 CSS 里那段换成 `display:table; width:fit-content; margin:0 auto;`。服务端实时读取 theme.css，预览页刷新即生效。
+- 2026-12-18：环境收尾清理。清 TEMP 下 nvim/nvim.0 运行残留目录、probe 草稿（left_probe.png/rename_probe.ps1）、mkdp 预览日志；清空 `cache\nvim\luac` 编译缓存与 fidget 陈旧日志；清 state 内陈旧插件日志（conform/luasnip/mason/nvim.log，lsp.log 被运行中 LSP 占用未删）；删 run 目录旧归档 Neovide 日志（保留 rCURRENT 现场日志）。保留：shada/undo/lazy/harpoon 等状态、lazy 插件、lsp_servers、treesitter 解析器、`_perf` startuptime 基线存档、`旧脚本备份`、根目录三个 ahk `.bak` 与 scancode 还原备份。
+- 2026-12-18：修 Neovide 启动 `Invalid method: nvim_exec2`。根因：任务栏固定快捷方式裸指向 neovide.exe、未带 `--neovim-bin` 与 XDG 环境变量，回退到 PATH 上旧 0.9 内核（无该方法）。修复：任务栏/桌面两个 lnk 改指 GUI 桩 `neovidefocus.exe`（冷启动经 ps1 设环境变量 + 传新内核参数）；持久用户变量 `NEOVIM_BIN=D:\neovim\bin\nvim.exe` 兜底；`D:\neovim\bin` 前置进用户 PATH。旧 `C:\nvim\bin` 仍在 Machine PATH 前列（需管理员才能移除），已被 `NEOVIM_BIN` 兜底不受影响。闪窗即旧内核短暂拉起的控制台，修复后 focus 桩路径无可见控制台。复测两条入口冷启动子内核均为 0.12.6、D 盘配置、无报错。
+- 2026-12-18：markdown 表格表体横线开启。`render-markdown.nvim` 默认 `pipe_table.grid=false`，表体只留竖线 + 表头/外框线；`plugins/markdown.lua` opts 加 `pipe_table = { grid = true }`，每个数据行之间也画横线。源码依据：`render/markdown/table.lua` 中间行仅在 `config.grid` 为真时 `border_row(row,'body')`。实测多行表格满网格正常，表外正文渲染不受影响。浏览器预览是 HTML+CSS 全网格，与编辑器内 extmark 渲染是两套管线。
+- 2026-12-18：主用前端切 Neovide。新建单实例聚焦/启动入口 `neovidefocus.exe`（+ `focus-or-launch-neovide.ps1`、源码 `build\neovidefocus.cs`），对照 qt 版 `nvimfocus.exe`，冷启动与快路径均实测通过；HotkeyP 热键目标填该 exe。复查修复一处 eob 占位符列：`options.lua` 的 `opt.fillchars.eob=" "` 被 vim.opt 丢弃（读回 len=0），整串赋值 `vim.o.fillchars="eob: "` 后正文以下空白。复查确认：Copilot 依赖（node v26.15、捆绑 language-server.js）在位，markdown 标题/列表/引用/代码/中文渲染正常，外部命令清单与 7.1 一致。待决残留（冗余 ctrl-l 脚本、.md 关联仍指 qt、qt 兜底脚本、AHK 里 nvim-qt.exe 条目）见第 9 节第 12 条，未删。
+- 2026-12-18：修 Copilot 接受建议后缓冲残留 `<80>@7`（即 `<End>` 键码）。磁盘字节确认残留 = `C2 80 40 37`（UTF-8 的 U+0080 + ASCII `@7`），`nvim.fn.keytrans` 解码为内部键码 **`<End>`**。来源：`copilot#Accept("")` 返回序列末尾有意追加的 `\<End>`（跳到行尾），见 copilot.vim autoload/copilot.vim:513。在 nvim 0.12.6 下，这个结尾 End 被当成普通文本写进缓冲，而不是执行光标移动（无头纯 nvim 复现：expr 映射返回编码 End 字节会落进缓冲）。已排除：html LSP 候选项全是 PlainText、newText 仅标签名；LuaSnip 展开干净；Copilot ghost 用 extmark 虚拟文本不写缓冲。修复：`plugins/tools.lua` 用 Lua expr 映射函数 `accept_strip()` 包一层，调 `copilot#Accept` 后按字节剥掉尾部 End 键码，插入建议本身的 `\<C-R>=...\<CR>` 序列不变。剥离必须用 Lua 字节运算：0x80 是非法 UTF-8 字节，vimscript 的 char2nr/字符索引会把它错位成 NUL，切片比较失败。踩过的坑：Lua 字符串里 `'\<CR>'` 的 `\<` 是非法转义（报 invalid escape sequence），回退参数直接传空串 `''`。无头校验：配置加载无报错、`<C-]>` expr/silent/nowait 绑定成功、合成序列尾部 End 被剥离、普通序列不被误删。注意：当前旧草稿文件里已写入的 `@7`/`<80>` 是历史残留，需手动删或丢弃重开；改完要重启 nvim-qt 生效。
+- 2026-12-18：修 blink 补全里 Tab 触发 LuaSnip 报 E565、残留 `@7`/`<80>` 杂字符。根因：`plugins/blink.lua` 的手写 Tab/S-Tab 回调在补全弹窗仍可见时就调 `luasnip.expand_or_jump()`，而 nvim 0.12 规定弹窗激活期间禁止改缓冲文本（`E565: Not allowed to change text or change window`，见 `runtime/doc/insert.txt` E565），展开被拦，snippet 触发词/占位符残留在缓冲。blink 内置的 `snippet_forward/backward` 自带守卫（`is_hidden_snippet()` 要求 `not cmp.is_visible()`，弹窗可见不展开），已把手写回调换成内置命令：`<Tab>={snippet_forward, select_next, fallback}`、`<S-Tab>={snippet_backward, select_prev, fallback}`。无头加载校验：无启动错误，luasnip 就位，键位注册正确。注意：报错栈来自 Tab 路径，不是 `<C-]>`；`<C-]>` 的 Copilot Accept 映射覆盖了插件默认 Dismiss，无冲突。已污染的草稿缓冲里的 `@7`/`<80>` 是失败残留，需手动删；改完配置要重启 nvim-qt 才生效。
+- 2026-12-18：修 Copilot 两处问题。① 语言服务器启动失败（`process exited with status 1`）：注册表 PATH 的 Node 为 v16.14.2（Copilot 要求 ≥22.0），默认 npx 路线被老 Node 拉起致服务器退出；`plugins/tools.lua` 已固定本地捆绑服务器（`copilot-language-server/dist/language-server.js`）与 `tools/nodejs-lts/node.exe`（v26.15.0）。② `:Copilot` 报 E492（命令不存在）：spec 原写 `event="InsertEnter"`，首次进插入模式前插件未加载；旧版是启动即加载，已去掉该延迟事件，启动后命令即可用。无头 nvim 复测：启动即有 `:Copilot` 命令，LSP 客户端命令正确、初始化后无启动错误、稳定不退出。编辑器内 GitHub 设备码授权已完成，浏览器确认后服务器连上 CAPI；残留一条 `/models` 响应 typebox 解析告警（非致命，不影响代码补全）。
+- 2026-12-18：环境清理。清 neovim 编译缓存（`cache\nvim\luac`，1452 个旧 chunk）与插件日志、TEMP 下 nvim/copilot 残留目录和 probe 草稿、scoop 下载缓存（54 MB，15 个安装包）、项目根临时脚本与旧日志、12-13 遗留 swap。保留：配置、lazy 插件、LSP 二进制、treesitter 解析器、`旧脚本备份`、`_perf`、active 脚本与 `.bak` 备份。`_test` 调试截图/reg 备份/mkdpdump 已全部清空（约 26 MB），目录保留为空。
+- 2026-12-18：修 NvimTree git 图标与旧版不一致。新版默认未暂存显示 `✗`，旧版（`AppData\Local\nvim\lua\user\nvim-tree.lua`）未暂存用圆点 ``、已暂存 `S`、未跟踪 `U`；`plugins/files.lua` 的 nvim-tree setup 已把这套 git glyphs 改回旧版，`highlight_git` 关回 false，`git.ignore` 恢复 true。
+- 2026-12-18：修复 CompileRun 的 bash。system32 `bash.exe` 是 WSL 占位程序、无发行版不可用；`functions.lua` 的 `.sh` 调用改为 Git for Windows 自带 Git Bash 全路径，headless 加载校验通过，Git Bash 实测可跑 `.sh`。
+- 2026-12-18：全量核对外部命令依赖（清单见 7.1）。安装 scoop `lua 5.5.0` 补全 CompileRun 的 lua 语言；go 按用户要求不装。核对发现 bash 为 WSL 占位程序（无发行版不可用），runner/livepreview 两个硬编码路径实测存在。
+- 2026-12-18：`\g` figlet 功能修复。本机原本未装 figlet，按 `\g` 只弹"需要 figlet"提示；经 scoop main bucket 安装 `figlet 1.0-go`（GitHub release 直连 CDN 不通，走 gh-proxy.com 镜像下载到 scoop 缓存后安装，SHA256 与清单一致）。已在 headless 下验证 `executable("figlet")=1`、`systemlist` 出 6 行且 `shell_error=0`。注意：该 Go 移植版只支持西文，中文输入不出字符画。
+- 2026-12-18：修 which-key 功能键/方向键豆腐块。`\F` 菜单里 F1–F12 显示成方框（默认 Nerd Font PUA 字形，nvim-qt 字体不含），`plugins/ui.lua` 的 `icons.keys` 原本只覆盖了 C/M/S/CR/Esc/BS/Space/Tab，漏掉 F1–F12 与 Up/Down/Left/Right；已一并改成纯文字标签（F1…F12、Up/Down/Left/Right）。
+- 2026-12-17：新建本文件；`输入法与Neovide快捷键.ahk` → `输入法.ahk`（同步启动项、ime-check.vbs、头注释）；新增 `shot.ps1` 与 README 的 DPI 章节；输入指示器自检脚本定稿并演练通过；新增 `queries/markdown_inline/highlights.scm`，让笔记里的 `[出处]` 方括号不再被隐藏（已用截图核对渲染态与光标停留态）。
+- 2026-12-18：启动速度实测与优化。`plugins/blink.lua` 的 `lazy = false` 改成 `event = { "InsertEnter", "CmdlineEnter" }`；`plugins/lsp.lua` 的补全 capabilities 从启动时计算改为 `before_init` 里懒合并（启动只放 `make_client_capabilities()`，客户端真要起来时再 `lazy.load` blink 并覆盖）；`config/lazy.lua` 关 `change_detection`、开 `performance.rtp.reset = false`。内核完整加载 403→139–144 ms，Neovide 到可用 520→267 ms。备份：三个文件的 `.bak-1218`。新增 `_test/bench-gui.ps1`（GUI 三前端计时脚本）。
+- 2026-12-16 及之前：0.11/0.12 内置能力落地（LSP 折叠、`gr*` 键位、`vim.lsp.config`）、which-key 全面补齐（`\c` 五组速查、修 `\c` 与 Bdelete 冲突）、vim-fugitive 补装、harpoon2 安装、render-markdown 配色定稿、blink 接管补全、shada 残本问题修复、vbs 启动器替代被火绒隔离的 cmd。

@@ -1,0 +1,6 @@
+[url "https://ghfast.top/https://github.com/"]
+	insteadOf = https://github.com/
+[url "https://ghfast.top/https://raw.githubusercontent.com/"]
+	insteadOf = https://raw.githubusercontent.com/
+[credential "https://ghfast.top"]
+	provider = generic
