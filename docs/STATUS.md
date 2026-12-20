@@ -529,11 +529,13 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
 
 15. **目录归类迁移后 GUI 冷启动待人工验收（2026-12-20）**：文件已按类归入 `docs/ launchers/ scripts/ archive/`，内部路径、桩 exe、lnk、注册表均已同步改新位置。已通过的校验：无头加载配置 `cfg_ok`、exit 0；22 个链路引用文件 Test-Path 全部 OK；注册表无旧根路径残留。**尚未人工目视**：任务栏两个桩、桌面 nvim-qt vbs 入口、启动项输入法 ahk 与指示器自检、双击 `.md`/`.txt` 关联是否都能正常拉起编辑器。
 16. **HotkeyP 热键条目目标待核对**：HotkeyP 配置文件（`.htk`/ini）未定位到，不在程序目录与 `HKCU\Software\HotkeyP`。若其热键条目仍指向旧根目录桩 exe，迁移后会拉起失败，需在 HotkeyP 界面把目标改到 `launchers\neovidefocus.exe` / `launchers\nvimfocus.exe` 新位置。
+17. **GitHub 网页通路（FastGithub 服务，2026-12-20 已打通）**：主站直连被链路干扰（各可达 IP 超时 / 回占位 "OK" / 400），纯 hosts 换 IP 无效。已用现有 FastGithub v2.1.4 装为 Windows 服务 `fastgithub`（Automatic 开机自启）：本地反代 127.0.0.1/::1 的 443、80、22、9418，DNS 拦截 `github.com→127.0.0.1`，自签 CA `CN=FastGithub`（Thumbprint `0EA149F0F7B98161D812729C625706390F18F1C2`）已在 `Cert:\CurrentUser\Root`；内置浏览器实测 `/login` 完整渲染、无证书告警。遗留：① 服务控制（启停/卸载）需管理员，普通 shell `Start-Service` 报 `Cannot open 'fastgithub' service`；② 内置浏览器未登录，建仓需在日常浏览器（Edge/Chrome，读同一系统证书库）登录账号后操作；③ FastGithub 为 2022 老版本，上游可达性随网络波动；④ 本地仓库尚未关联远程、未推送（SSH 已认证可用，走 `git@github.com:<user>/<repo>.git`）。回滚：管理员 `fastgithub.exe stop` 卸服务、停 fastgithub/dnscrypt 进程、删根证书 Thumbprint `0EA149F0...`、用 `archive\hosts-backup-1220*.txt` 还原 hosts。
 
 ---
 
 ## 10. 变更记录
 
+- 2026-12-20：FastGithub 本地反代打通 GitHub 网页并装服务自启。主站直连各 IP 均超时/回 OK/400，hosts 换 IP 无效；启动现有 FastGithub v2.1.4（N:\tools\fastgithub_win-x64（github 加速），.NET 5.0.17 运行时在位），提权 `fastgithub.exe start` 注册服务 `fastgithub`（Automatic）。单实例互斥让位给手动实例后，停手动实例、提权 `net start fastgithub` 由服务接管（PID 6228 / dnscrypt 17080，监听 443/80/22/9418）。自签 CA 已在 `CurrentUser\Root`，.NET SslStream 证书链 Build=True；内置浏览器实测首页 200、`/login` 表单完整渲染无告警。hosts 备份 `archive\hosts-backup-1220-accelerator.txt`（原始 `hosts-backup-1220.txt`）。未决见第 9 节第 17 条。
 - 2026-12-20：修 `\f` 命令行预填充延迟显示（结论记 7.7）。`whichkey_spec.set_list()` 统一 `silent=true`，导致 `:set filetype=` 这类留在命令行等输入的预填充映射首次不重绘，命令已填入但空白，按键/点击后才浮现。改为按 rhs 自动分类：裸 `:` 开头且不带 `<cr>` 的条目 `silent=false`，其余保持 silent。无头核对 `\f` silent=0、带 CR 条目仍 silent=1。备份 `whichkey_spec.lua.bak-1220f`。
 - 2026-12-20：修 nvim 编辑器折行碎断（结论记 7.2.3）。行首 ASCII 数字/符号混排中文（如 `1.2°C…`）被 `linebreak` 拆成 `1.`/`2°C…`/`°` 三截；对照 nowrap 连续、wrap+linebreak 碎断、wrap+nolinebreak 正常。`autocmds.lua` TextWrap 组拆分：markdown/markdown.pandoc/text 局部 `linebreak=false`（wrap 保留），gitcommit 保留 `linebreak=true`；全局 options 未动。备份 `autocmds.lua.bak-1220e`、`options.lua.bak-1220e`（options 未改）。重启 nvim 后生效。
 - 2026-12-20：mkdp 打印 PDF 翻白底黑字（结论记 7.2.2）。`mkdp-theme.css` 末尾加 `@media print` 段：深色变量翻浅色（白底黑字、浅灰边框/底、深蓝链接），隐藏文件名标题栏/主题按钮/两侧拖拽线；只影响打印媒体，屏幕预览仍深色。无头实测 PDF 白底黑字、顶栏隐藏、次页白底留白。备份 `mkdp-theme.css.bak-1220d`，回滚删本段或还原。
