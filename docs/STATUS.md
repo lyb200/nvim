@@ -91,7 +91,7 @@ $env:XDG_STATE_HOME="D:\neovim\state";  $env:XDG_CACHE_HOME="D:\neovim\cache"
 
 **编译命令**（改源码后重编译）：`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:x86 /out:<out.exe> <source.cs>`，仅依赖 mscorlib。
 
-**HotkeyP 配置**：文件 `N:\tools\myHotKeyP.htk`（HotkeyP 文本配置，运行中由进程维护，勿手改热key码块）。现有两条 nvim 条目目标均为 `D:\neovim\launchers\neovidefocus.exe`（Neovide 单实例入口）；旧记录里的裸 `nvim-qt.exe` 热键条目已不存在。
+**HotkeyP 配置**：文件 `N:\tools\myHotKeyP.htk`（HotkeyP 文本配置，UTF-8 无 BOM；运行中由进程维护，勿手改热键码块行）。该 htk 已备份入库 `D:\neovim\launchers\myHotKeyP.htk`（SHA256 与源一致）。2026-12-20 磁盘实测：两条 `neovidefocus.exe` 条目目标实际为 `D:\neovim\neovide\neovide.exe`（Neovide 本体裸入口），并非单实例桩；正确单实例入口应为 `D:\neovim\launchers\neovidefocus.exe`（已有窗口聚焦，无窗口经 `focus-or-launch-neovide.ps1` 设 XDG + 新内核冷启动）。裸本体缺四个 XDG 环境变量，会回退 AppData 旧配置（见 7.6 坑）；`NEOVIM_BIN` 只兜底内核、不补 XDG。旧记录里的裸 `nvim-qt.exe` 热键条目已不存在。
 
 Neovide 热键目标填 `D:\neovim\launchers\neovidefocus.exe`（可替换上面的 qt 条目，或并列保留）。已实测：Neovide 入口冷启动起 neovide + 子 nvim；再跑一次快路径，实例数保持 1、未重复拉起，日志未追加。
 
@@ -528,7 +528,7 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
 14. **裸启动回退旧配置崩溃（2026-12-19 已修三处入口）**：裸起前端无 XDG 环境变量，config/data 回退 AppData 旧目录，旧 0.9 packer start 插件被新 0.12.6 内核挂 RTP 崩溃（详见 7.6 坑）。已修任务栏 neovide/nvim-qt 两个固定项与 `.txt` 关联命令；旧 0.9 内核与旧 packer 目录保留未动。遗留：未来若再新建裸 nvim/neovide 快捷方式，仍可能复现；排查同类报错先查进程命令行与是否带 XDG。
 
 15. **目录归类迁移后 GUI 冷启动待人工验收（2026-12-20）**：文件已按类归入 `docs/ launchers/ scripts/ archive/`，内部路径、桩 exe、lnk、注册表均已同步改新位置。已通过的校验：无头加载配置 `cfg_ok`、exit 0；22 个链路引用文件 Test-Path 全部 OK；注册表无旧根路径残留。**尚未人工目视**：任务栏两个桩、桌面 nvim-qt vbs 入口、启动项输入法 ahk 与指示器自检、双击 `.md`/`.txt` 关联是否都能正常拉起编辑器。
-16. **HotkeyP 热键条目目标待核对**：HotkeyP 配置文件（`.htk`/ini）未定位到，不在程序目录与 `HKCU\Software\HotkeyP`。若其热键条目仍指向旧根目录桩 exe，迁移后会拉起失败，需在 HotkeyP 界面把目标改到 `launchers\neovidefocus.exe` / `launchers\nvimfocus.exe` 新位置。
+16. **HotkeyP 热键条目目标待对齐桩（2026-12-20 已定位并入库）**：配置文件 `N:\tools\myHotKeyP.htk` 已找到，备份到 `launchers\myHotKeyP.htk` 纳入 git。磁盘实测两条 `neovidefocus.exe` 条目目标为本体裸入口 `D:\neovim\neovide\neovide.exe`，与任务栏/桌面用的单实例桩 `D:\neovim\launchers\neovidefocus.exe` 不一致；需在 HotkeyP 界面把这两条目标改到桩（htk 运行中由进程维护，建议界面改，不手改磁盘文件）。其余条目（Everything/Edge/Office/okular/vscode/wt/PotPlayer）为其他软件热键，随 htk 整体备份。
 17. **GitHub 网页通路（FastGithub 服务，2026-12-20 已打通）**：主站直连被链路干扰（各可达 IP 超时 / 回占位 "OK" / 400），纯 hosts 换 IP 无效。已用现有 FastGithub v2.1.4 装为 Windows 服务 `fastgithub`（Automatic 开机自启）：本地反代 127.0.0.1/::1 的 443、80、22、9418，DNS 拦截 `github.com→127.0.0.1`，自签 CA `CN=FastGithub`（Thumbprint `0EA149F0F7B98161D812729C625706390F18F1C2`）已在 `Cert:\CurrentUser\Root`；内置浏览器实测 `/login` 完整渲染、无证书告警。遗留：① 服务控制（启停/卸载）需管理员，普通 shell `Start-Service` 报 `Cannot open 'fastgithub' service`；② 内置浏览器未登录，建仓需在日常浏览器（Edge/Chrome，读同一系统证书库）登录账号后操作；③ FastGithub 为 2022 老版本，上游可达性随网络波动；④ 本地仓库已关联远程 `git@github.com:lyb200/nvim.git`（SSH）并推送 `main`，67 文件与本地一致。SSH 已修复：FastGithub 本地 DNS 拦截把 `ssh.github.com` 劫到 `127.0.0.1:443` 反代导致握手被关；`~/.ssh/config` 的 `HostName` 改为直连上游 IP `20.205.243.160:443` 绕过拦截，`ssh -T git@github.com` 认证成功。旧仓库 `nvim-old` origin 也已切 SSH。风险：IP 写死，节点更换失效时换同段可达 IP（见工作记录 2026-12-20 17:50 条）。回滚：管理员 `fastgithub.exe stop` 卸服务、停 fastgithub/dnscrypt 进程、删根证书 Thumbprint `0EA149F0...`、用 `archive\hosts-backup-1220*.txt` 还原 hosts。
 
 ---

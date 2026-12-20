@@ -129,6 +129,7 @@ D:\neovim\
 │   ├── nvim-qt.vbs         nvim-qt 旧式 GUI 兜底启动器（wscript 无窗口，备选）
 │   ├── win-n.vbs           Win+N 薄包装，转交 nvimfocus.exe（与 exe 同目录）
 │   ├── 输入法.ahk          豆包输入法 + 编辑器配套脚本（AHK v2，启动项加载）
+│   ├── myHotKeyP.htk       HotkeyP 热键配置备份（本机绝对路径，新系统部署时按实际安装位置调整）
 │   └── neovim.ico          文件关联图标
 ├── scripts\                内部辅助脚本（进 git）
 │   ├── focus-or-launch-neovide.ps1  Neovide 聚焦/冷启动回退
@@ -349,7 +350,7 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 **进仓库（源码 / 配置 / 脚本 / 文档 / 字体）**
 - `config\nvim\` 全部配置
 - `docs\` 三份交接文档
-- `launchers\` 外部入口（cmd / vbs / ahk / 桩 exe / ico）
+- `launchers\` 外部入口（cmd / vbs / ahk / htk / ico；桩 exe 不进仓库，见下）
 - `scripts\` 内部辅助脚本
 - `build\` 聚焦桩 exe 的 C# 源码
 - `fonts\` 字体源文件
@@ -372,3 +373,4 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 4. 安装 `fonts\` 里的字体。
 5. 首次启动：lazy 自动装插件，`:Mason` 补 LSP 服务端。
 6. 注册表文件关联、桌面/任务栏快捷方式、启动项（输入法 ahk、指示器自检）不随仓库走，需在新系统重新建立；原始注册表导出在 `archive\rollback-1220\reg-orig\`，快捷方式原始副本在 `archive\rollback-1220\lnk-orig\`。
+7. `launchers\myHotKeyP.htk` 是 HotkeyP 热键配置的备份（HotkeyP 程序本身不在仓库）。新系统装好 HotkeyP 后，把该 htk 放回 HotkeyP 配置位置；文件内都是本机绝对路径（`C:\Program Files\…`、`D:\neovim\…`、`N:\tools\…`），需按新系统实际安装位置逐条核对，Neovide 热键目标应指 `launchers\neovidefocus.exe` 单实例桩。
