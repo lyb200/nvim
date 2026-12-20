@@ -469,9 +469,9 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
 - 运行时目录 `bin/ neovide/ share/ lib/ data/ state/ cache/ run/ fonts/ config/ local/` 位置不变。
 
 **git 范围（`.gitignore`）**
-- 纳入：`config/ docs/ launchers/ scripts/ build/ fonts/` 与 `local/vim-deus` 运行文件（截图剔除）。
-- 排除：`bin/ neovide/ share/ lib/ data/ state/ cache/ run/ archive/` 及日志 / 备份。
-- 部署边界与新系统还原步骤见 README「git 同步与新系统部署边界」。
+- 纳入：`config/ docs/ launchers/（脚本/入口/ico） scripts/ build/源码 fonts/` 与 `local/vim-deus` 运行文件（截图剔除）。
+- 排除：`bin/ neovide/ share/ lib/ data/ state/ cache/ run/ archive/`；另排除 `launchers/*.exe` 桩 exe（源码在 build/，新系统重编译）、`build/backup/` 原始 lnk、`*.broken-*` 损坏备份、`config/github-copilot/`（含 OAuth token，严禁入库）。
+- 仓库已 `git init`（分支 main），首次提交基线已落地；远程地址尚未关联，push 待用户提供。部署边界与新系统还原步骤见 README「git 同步与新系统部署边界」。
 
 **回滚**：按 `archive\rollback-1220\MANIFEST.md` 的原始→目标映射把文件还原到根目录，并还原 lnk / 注册表原值；旧桩 exe 版本在 `root-copy` 与 `lnk-orig`。
 

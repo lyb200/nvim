@@ -364,6 +364,11 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 **新系统还原步骤**
 1. 克隆仓库到 `D:\neovim`（路径需与启动器脚本内硬编码一致；换盘符需同步改 `launchers\` / `scripts\` 里的路径）。
 2. 下载 Neovim 0.12.6 内核解压到 `bin\`，Neovide 0.17.7 放到 `neovide\`，官方 runtime 放 `share\`；treesitter 解析器可由 nvim 重新编译到 `lib\`。
-3. 安装 `fonts\` 里的字体。
-4. 首次启动：lazy 自动装插件，`:Mason` 补 LSP 服务端。
-5. 注册表文件关联、桌面/任务栏快捷方式、启动项（输入法 ahk、指示器自检）不随仓库走，需在新系统重新建立；原始注册表导出在 `archive\rollback-1220\reg-orig\`，快捷方式原始副本在 `archive\rollback-1220\lnk-orig\`。
+3. 从 `build\` 源码重编译两个聚焦桩 exe 到 `launchers\`（桩 exe 不进仓库；用 .NET Framework 的 csc）：
+   ```
+   C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /nologo /out:launchers\neovidefocus.exe build\neovidefocus.cs
+   C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /nologo /out:launchers\nvimfocus.exe build\nvimfocus.cs
+   ```
+4. 安装 `fonts\` 里的字体。
+5. 首次启动：lazy 自动装插件，`:Mason` 补 LSP 服务端。
+6. 注册表文件关联、桌面/任务栏快捷方式、启动项（输入法 ahk、指示器自检）不随仓库走，需在新系统重新建立；原始注册表导出在 `archive\rollback-1220\reg-orig\`，快捷方式原始副本在 `archive\rollback-1220\lnk-orig\`。
