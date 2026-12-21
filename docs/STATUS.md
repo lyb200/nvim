@@ -535,6 +535,7 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
 
 ## 10. 变更记录
 
+- 2026-12-21：修桌面 `Neovim 0.12 nvim-qt.lnk` 图标。原 `IconLocation` 指向不存在的根目录 `D:\neovim\neovim.ico`，回退白纸默认图；备份到 `archive\lnk-backup\lnk-1221\` 后改指仓库自带 `launchers\neovim.ico,0`（官方蓝绿 N 标），目标/参数未动。任务栏 neovide/nvim-qt 两条 exe 图标源均存在有效，未改。快捷方式不进 git。
 - 2026-12-20：新配置仓库关联远程 `lyb200/nvim` 并首次推送 `main`。远程空仓克隆前复核：本地 67 文件 1.32MB，无二进制/备份/token/copilot 误入；排除目录与插件均未跟踪。初次经 HTTPS 凭据推送；SSH 当时被 FastGithub 本地 443 拦截不通（`Connection closed by 127.0.0.1:443`），随后已修复——`~/.ssh/config` HostName 直连上游 IP `20.205.243.160:443`，两仓库 origin 均切 SSH，`ssh -T git@github.com` 认证成功、ls-remote 通。远程 main=本地 HEAD，清单 Compare-Object 无差异。旧仓库已改名 `lyb200/nvim-old`、废弃 back 分支已删。
 - 2026-12-20：FastGithub 本地反代打通 GitHub 网页并装服务自启。主站直连各 IP 均超时/回 OK/400，hosts 换 IP 无效；启动现有 FastGithub v2.1.4（N:\tools\fastgithub_win-x64（github 加速），.NET 5.0.17 运行时在位），提权 `fastgithub.exe start` 注册服务 `fastgithub`（Automatic）。单实例互斥让位给手动实例后，停手动实例、提权 `net start fastgithub` 由服务接管（PID 6228 / dnscrypt 17080，监听 443/80/22/9418）。自签 CA 已在 `CurrentUser\Root`，.NET SslStream 证书链 Build=True；内置浏览器实测首页 200、`/login` 表单完整渲染无告警。hosts 备份 `archive\hosts-backup-1220-accelerator.txt`（原始 `hosts-backup-1220.txt`）。未决见第 9 节第 17 条。
 - 2026-12-20：修 `\f` 命令行预填充延迟显示（结论记 7.7）。`whichkey_spec.set_list()` 统一 `silent=true`，导致 `:set filetype=` 这类留在命令行等输入的预填充映射首次不重绘，命令已填入但空白，按键/点击后才浮现。改为按 rhs 自动分类：裸 `:` 开头且不带 `<cr>` 的条目 `silent=false`，其余保持 silent。无头核对 `\f` silent=0、带 CR 条目仍 silent=1。备份 `whichkey_spec.lua.bak-1220f`。
