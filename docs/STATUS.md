@@ -326,10 +326,10 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 
 **自定义连贯重排模块**：`lua/config/markdown-list.lua`（`init.lua` 里 `require("config.markdown-list").setup()`）。
 
-- 触发：`TextChanged` / `TextChangedI` / `InsertLeave` / `BufWritePost`，400ms 防抖；插入或删除条目后自动把同一缩进的同级数字条目重编为 1,2,3,...。
+- 触发：`TextChanged` / `TextChangedI` / `InsertLeave` / `BufWritePost`，400ms 防抖；插入或删除条目后自动把同一缩进的同级数字条目连贯重排。**保留第一条的原始起始编号（不从 1 起编）**，后续条目依次 +1 顺延；原起始为 1 时行为与原先一致。
 - 边界：只认 `^\s*\d+\. ` 数字条目；字母（`a.`）、罗马（`I.`）嵌套子项不动；一行空行容忍（配合 spacing=2），两行及以上空行、非条目正文、缩进变化都算列表边界，两个列表互不干扰。
 - 保护：`b:big_file` 与 >60000 行跳过；回写期间置 `md_list_renumbering` 标志防递归重排。
-- 无头实测：中间插入后重复编号 → 重编为 1,2,3,4；删除跳号（1,3）→ 重编为 1,2；双空行分隔的第二列表保持 1,2 不被牵连。
+- 无头实测：起始 5 列表中间插入 → `5,6,7,8`（起始保留 5，未退回 1）；起始 1 列表插入 → `1,2,3,4`；起始 5 删中间一条 → `5,6,7`；跳号 `5,7,8` → 补平为 `5,6,7`；双空行分隔的第二列表保持原样不被牵连。
 - 性能实测（3 万行 / 2.87MB，无头 3 轮）：取整缓冲 5.5–6.5ms、重排 2.4–2.6ms，仅停顿 400ms 后跑一次；按键路径只做 ft 判断 + 排防抖定时器，不扫缓冲。结论：不明显影响大文件编写速度，**保留不回退**。大文件在取行前返回：`b:big_file`（≥7MB）或 >60000 行。
 - 手动重排仍可用 bullets 的 `gN` / `:RenumberList`（选区 `:RenumberSelection`），同样从 1 起编。
 - 空条目上再回车仍退出列表（`bullets_delete_last_bullet_if_empty` 默认 1，未改）。
@@ -535,6 +535,7 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
 
 ## 10. 变更记录
 
+- 2026-12-21：有序列表重排保留起始号（结论记 7.3）。`markdown-list.lua` 原整段从 1 重编，改为以第一条原始编号为基数顺延（`base + i - 1`），插入/删除/跳号后首条不从 1 退回。无头实测起始 5 插入/删除/跳号均保留 5，起始 1 行为不变。备份 `markdown-list.lua.bak-1221`。
 - 2026-12-21：修桌面 `Neovim 0.12 nvim-qt.lnk` 图标。原 `IconLocation` 指向不存在的根目录 `D:\neovim\neovim.ico`，回退白纸默认图；备份到 `archive\lnk-backup\lnk-1221\` 后改指仓库自带 `launchers\neovim.ico,0`（官方蓝绿 N 标），目标/参数未动。任务栏 neovide/nvim-qt 两条 exe 图标源均存在有效，未改。快捷方式不进 git。
 - 2026-12-20：新配置仓库关联远程 `lyb200/nvim` 并首次推送 `main`。远程空仓克隆前复核：本地 67 文件 1.32MB，无二进制/备份/token/copilot 误入；排除目录与插件均未跟踪。初次经 HTTPS 凭据推送；SSH 当时被 FastGithub 本地 443 拦截不通（`Connection closed by 127.0.0.1:443`），随后已修复——`~/.ssh/config` HostName 直连上游 IP `20.205.243.160:443`，两仓库 origin 均切 SSH，`ssh -T git@github.com` 认证成功、ls-remote 通。远程 main=本地 HEAD，清单 Compare-Object 无差异。旧仓库已改名 `lyb200/nvim-old`、废弃 back 分支已删。
 - 2026-12-20：FastGithub 本地反代打通 GitHub 网页并装服务自启。主站直连各 IP 均超时/回 OK/400，hosts 换 IP 无效；启动现有 FastGithub v2.1.4（N:\tools\fastgithub_win-x64（github 加速），.NET 5.0.17 运行时在位），提权 `fastgithub.exe start` 注册服务 `fastgithub`（Automatic）。单实例互斥让位给手动实例后，停手动实例、提权 `net start fastgithub` 由服务接管（PID 6228 / dnscrypt 17080，监听 443/80/22/9418）。自签 CA 已在 `CurrentUser\Root`，.NET SslStream 证书链 Build=True；内置浏览器实测首页 200、`/login` 表单完整渲染无告警。hosts 备份 `archive\hosts-backup-1220-accelerator.txt`（原始 `hosts-backup-1220.txt`）。未决见第 9 节第 17 条。

@@ -1,7 +1,8 @@
 -- =====================================================================
 -- Markdown 有序列表自动连贯重排
 --
--- 插入/删除条目后，把同一缩进的同级数字条目重新编为 1,2,3,...。
+-- 插入/删除条目后，把同一缩进的同级数字条目连贯重排：
+-- 保留第一条的原始起始编号（不从 1 起编），后续条目依次 +1 顺延。
 -- 只重排数字条目；字母（a.）、罗马（I.）嵌套子项不动。
 -- 列表内部允许一行空行（配合 bullets.vim 的 line_spacing=2），
 -- 两行及以上空行、或非条目正文行、或缩进变化，都视为列表边界。
@@ -103,9 +104,12 @@ function M.renumber(buf)
 
   vim.b[buf].md_list_renumbering = true
   local changed = false
+  -- 保留列表第一条的原始起始编号，不从 1 起编；后续条目依次 +1 顺延
+  local base = parse_item(lines[items[1]]).number
   for i, lnum in ipairs(items) do
     local item = parse_item(lines[lnum])
-    local new_line = item.indent .. i .. "." .. item.sep .. item.text
+    local new_num = base + i - 1
+    local new_line = item.indent .. new_num .. "." .. item.sep .. item.text
     if new_line ~= lines[lnum] then
       vim.api.nvim_buf_set_lines(buf, lnum - 1, lnum, false, { new_line })
       changed = true
