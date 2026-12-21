@@ -29,6 +29,11 @@ return {
       code = { width = "block" },
       -- 表体每个数据行之间也画横线（默认 false，只留竖线 + 表头/外框线）
       pipe_table = { grid = true },
+      -- 叠加 $\color{COLOR}{TEXT}$ 颜色宏的就地渲染：隐藏外壳、内部按色上色。
+      -- extends=true，不影响上面内置的标题/表格/代码等渲染。
+      custom_handlers = {
+        markdown = require("config.markdown-color"),
+      },
     },
   },
 

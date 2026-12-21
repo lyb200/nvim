@@ -185,6 +185,7 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 | `plugins/harpoon.lua` | harpoon2，`<leader>H` 标记、`<leader>u` 菜单 |
 | `plugins/editor.lua` | 含 vim-fugitive（`:gita` 依赖它，否则 E464） |
 | `plugins/files.lua` | 已删 registers.nvim 死 spec（which-key v3 自带寄存器面板） |
+| `config/markdown-color.lua` | 自定义 render-markdown handler：就地渲染 `$\color{COLOR}{TEXT}$` 颜色宏（隐藏外壳、内部上色），16 种颜色 fg 集中在顶部 HLS 表；挂载见 `plugins/markdown.lua` `custom_handlers` |
 | `queries/markdown_inline/highlights.scm` | **整份覆盖** runtime 的同类文件（无 `; extends`）。唯一改动：`full_reference_link` / `collapsed_reference_link` / `shortcut_link` 的 `[` `]` 不再 `conceal ""`。原因：笔记里 `[桂林古本·太阳病篇6.24]` 这类出处标注被 treesitter 解析成 shortcut_link，原查询把方括号隐藏了。行内真链接 `[文本](url)` 的隐藏行为保持不变。**注意：Neovim 升级后此文件不会自动跟新，需重新对照 runtime 版本比较一次。** |
 
 **两个最容易搞混的事实**
@@ -251,7 +252,8 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 - 数学行内 `$...$`，块级 `$$...$$`；`\(...\)` / `\[...\]` 也支持。
 - 内联 HTML 放行（`index.ts` `html: true`）：`H<sub>2</sub>O`、`x<sup>2</sup>`。
 - 校验依据：`app/src/lib/markdown/katex.ts:4` `import "katex/contrib/mhchem"`、`:146` `katex.renderToString`；仓库测试 `katex.test.ts` 用例 `render("$\\ce{H2O}$")` 断言 `.katex` 存在；运行中服务下发的 1.46MB bundle 检出 mhchem 8 处、katex 42 处。
-- 边界：`render-markdown.nvim` 只做 Markdown 结构渲染，**不跑 KaTeX、不识别 `\ce{}`**，编辑器内显示源码属正常；它只内置上标 Unicode 转换，没有下标表。要在缓冲区内也看排好的公式，需另装数学渲染就地渲染器（markview.nvim 此前因大文件跟手性差被移除，不建议轻易装回）。
+- 边界：`render-markdown.nvim` 只做 Markdown 结构渲染，**不跑 KaTeX、不识别 `\ce{}` 与普通数学式**，编辑器内显示源码属正常；它只内置上标 Unicode 转换，没有下标表。要在缓冲区内也看排好的公式，需另装数学渲染就地渲染器（markview.nvim 此前因大文件跟手性差被移除，不建议轻易装回）。
+- **例外（2026-12-21 已落地）**：`$\color{COLOR}{TEXT}$` 颜色宏由自定义 handler `config/markdown-color.lua` 就地渲染——隐藏 `$`/`\color{COLOR}`/花括号外壳，内部 TEXT 按 16 种颜色（aqua/blue/black/fuchsia/green/gray/lime/maroon/navy/olive/purple/red/silver/teal/white/yellow）上色，与 `whichkey_spec.lua` 的 `C<字母>` 映射一一对应；挂载于 `plugins/markdown.lua` 的 `custom_handlers`，`extends=true` 不影响内置渲染。调色只改模块顶部 HLS 表。深底上 black/navy/olive 等已提亮为可读值。`\ce{}`、普通 `$...$` 公式仍显源码。
 - 注意：`$` 两侧不能留空格；`H~2~O` 是 Pandoc/Typora 方言，本预览不识别且与删除线冲突，别用。
 
 **服务端二进制（2026-12-20 补装）**
@@ -535,6 +537,8 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
 
 ## 10. 变更记录
 
+- 2026-12-21：`markdown-color.lua` 颜色从 6 种补齐到 whichkey 菜单全部 16 种（结论记 7.2）。新增 blue/black/green/gray/navy/olive/silver/teal/white/yellow；深底不可见的黑/藏蓝/橄榄已提亮为可读值。单元验证 48 个 mark、16 色全命中；GUI 截图核对外壳无残留、普通公式未染色。模块备份 `markdown-color.lua.bak-1221`。
+- 2026-12-21：编辑器内就地渲染 `$\color{COLOR}{TEXT}$` 颜色宏（结论记 7.2）。新增 `config/markdown-color.lua` 自定义 render-markdown handler（`extends=true`），正则扫视口行，隐藏外壳、内部按六种颜色上色；`plugins/markdown.lua` opts 挂 `custom_handlers.markdown`。单元验证 6 条变体命中、普通公式与未识别颜色不误伤；GUI 截图核对外壳无残留、内置渲染未受影响。备份 `plugins/markdown.lua.bak-1221`。颜色值在模块 HLS 表可调。
 - 2026-12-21：有序列表重排保留起始号（结论记 7.3）。`markdown-list.lua` 原整段从 1 重编，改为以第一条原始编号为基数顺延（`base + i - 1`），插入/删除/跳号后首条不从 1 退回。无头实测起始 5 插入/删除/跳号均保留 5，起始 1 行为不变。备份 `markdown-list.lua.bak-1221`。
 - 2026-12-21：修桌面 `Neovim 0.12 nvim-qt.lnk` 图标。原 `IconLocation` 指向不存在的根目录 `D:\neovim\neovim.ico`，回退白纸默认图；备份到 `archive\lnk-backup\lnk-1221\` 后改指仓库自带 `launchers\neovim.ico,0`（官方蓝绿 N 标），目标/参数未动。任务栏 neovide/nvim-qt 两条 exe 图标源均存在有效，未改。快捷方式不进 git。
 - 2026-12-20：新配置仓库关联远程 `lyb200/nvim` 并首次推送 `main`。远程空仓克隆前复核：本地 67 文件 1.32MB，无二进制/备份/token/copilot 误入；排除目录与插件均未跟踪。初次经 HTTPS 凭据推送；SSH 当时被 FastGithub 本地 443 拦截不通（`Connection closed by 127.0.0.1:443`），随后已修复——`~/.ssh/config` HostName 直连上游 IP `20.205.243.160:443`，两仓库 origin 均切 SSH，`ssh -T git@github.com` 认证成功、ls-remote 通。远程 main=本地 HEAD，清单 Compare-Object 无差异。旧仓库已改名 `lyb200/nvim-old`、废弃 back 分支已删。
