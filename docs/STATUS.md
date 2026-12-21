@@ -48,11 +48,14 @@
 | state | 默认 | `D:\neovim\state\nvim-data` |
 | GUI | `C:\nvim\bin\nvim-qt.exe`（0.9 与新版共用） | 同左，另可选 Neovide（`D:\neovim\launchers\neovide.cmd`） |
 
-**新版手工启动必须带四个环境变量**，否则会读到旧配置：
+**五个 XDG 环境变量已持久化到用户级（`HKCU\Environment`，2026-12-21）**：`XDG_CONFIG_HOME=D:\neovim\config`、`XDG_DATA_HOME=D:\neovim\data`、`XDG_STATE_HOME=D:\neovim\state`、`XDG_CACHE_HOME=D:\neovim\cache`、`XDG_RUNTIME_DIR=D:\neovim\run`。命令行裸跑 `nvim` 也会读 D:\neovim 配置，不再回退旧 `AppData` 目录。改动前备份 `archive\env-backup-1221\HKCU-Environment-before.reg`。
+
+下面这段临时变量仅用于不继承用户变量的干净进程（如无头/CI 子进程）：
 
 ```powershell
 $env:XDG_CONFIG_HOME="D:\neovim\config"; $env:XDG_DATA_HOME="D:\neovim\data"
 $env:XDG_STATE_HOME="D:\neovim\state";  $env:XDG_CACHE_HOME="D:\neovim\cache"
+$env:XDG_RUNTIME_DIR="D:\neovim\run"
 ```
 
 **shada（历史记录/退出位置）**：`D:\neovim\state\nvim-data\shada\main.shada`。
@@ -525,11 +528,11 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
     - **已落地修复**：
       1. 任务栏 `neovide.lnk` 与桌面 `Neovim 0.12.lnk` 都改指到 GUI 子系统桩 `D:\neovim\launchers\neovidefocus.exe`（无控制台），冷启动经 ps1 设 XDG 变量 + 传 `--neovim-bin`；原 lnk 备份在 `archive\lnk-backup\lnk-1219\`。
       2. 持久用户环境变量 `NEOVIM_BIN=D:\neovim\bin\nvim.exe`（Neovide 官方支持的内核覆盖项，对应 `--neovim-bin`），即使某条路径漏传命令行参数也不会回退旧内核。
-      3. `D:\neovim\bin` 已前置进用户 PATH。注意：Machine PATH 里 `C:\nvim\bin`（旧 0.9 内核）仍排在前，裸跑 `nvim` 解析到的仍是旧内核；此项需管理员权限才能重排/移除，但已被 `NEOVIM_BIN` 兜底，Neovide 不再受影响。
+      3. `D:\neovim\bin` 已前置进用户 PATH。旧 `C:\nvim\bin`（0.9 内核）**已从 Machine PATH 移除**（2026-12-21，注册表实测不再包含）；裸跑 `nvim` 现解析到新内核。旧内核二进制保留在 `C:\nvim\bin`，仅不进 PATH。
     - **启动闪窗定性**：报错那次一闪而过的窗口，是回退旧内核时旧 nvim 短暂拉起的控制台；修复后新内核不再被拉起。经 focus 桩冷启动实测，所有辅助进程（ps1、ime-check.vbs、gui-window-fix.ps1）窗口句柄均为 0（隐藏），无新增可见控制台。唯一仍可能短暂出现控制台的是注册表「打开方式」里走 `neovide.cmd` 的文件双击（.md 默认仍关联 qt cmd），属遗留兼容路径。
     - **复测**：两条入口冷启动，子进程均为 `D:\neovim\bin\nvim.exe --embed -p`，首页 dashboard 为 D 盘配置、页脚 `Neovim v0.12.6`，无报错弹窗。
 
-14. **裸启动回退旧配置崩溃（2026-12-19 已修三处入口）**：裸起前端无 XDG 环境变量，config/data 回退 AppData 旧目录，旧 0.9 packer start 插件被新 0.12.6 内核挂 RTP 崩溃（详见 7.6 坑）。已修任务栏 neovide/nvim-qt 两个固定项与 `.txt` 关联命令；旧 0.9 内核与旧 packer 目录保留未动。遗留：未来若再新建裸 nvim/neovide 快捷方式，仍可能复现；排查同类报错先查进程命令行与是否带 XDG。
+14. **裸启动回退旧配置崩溃（2026-12-19 已修三处入口；2026-12-21 用户级 XDG 已持久化）**：裸起前端无 XDG 环境变量，config/data 回退 AppData 旧目录，旧 0.9 packer start 插件被新 0.12.6 内核挂 RTP 崩溃（详见 7.6 坑）。已修任务栏 neovide/nvim-qt 两个固定项与 `.txt` 关联命令；旧 0.9 内核与旧 packer 目录保留未动。2026-12-21 起五个 XDG 已持久化到用户级环境变量（见第 2 节），命令行裸跑 `nvim` 不再回退旧目录；遗留：若新建**不经过启动器桩、也不继承用户变量**的裸快捷方式/进程，仍可能复现，排查同类报错先查进程命令行与是否带 XDG。
 14b. **右键"用 nvim 打开"动词回退旧配置（2026-12-21 已修）**：注册表 `*\shell\nvim\command` 原指裸 `neovide.exe`（无 XDG、无 `--neovim-bin`），回退旧 `AppData\Local\nvim-data\site\pack\packer`，旧 treesitter/autotag/rainbow 与 0.12.6 冲突报 E5108 一堆错。修复：新建静默入口 `launchers\open-in-neovide.vbs`（wscript 无控制台，隐藏窗口调 `neovide.cmd`，.cmd 内设好五个 XDG + `--neovim-bin` + `%*` 透传）；在 **HKCU** 建 `SOFTWARE\Classes\*\shell\nvim`，command=`wscript.exe "D:\neovim\launchers\open-in-neovide.vbs" "%1"`，HKCU 同名动词优先覆盖 HKLM。实测 neovide.exe 带 `--neovim-bin`、空格/中文路径引号保留，GUI 渲染正常、无报错、无黑窗。**HKLM 旧项已提权修正（2026-12-21）**：HKLM `*\shell\nvim\command` 原为裸 exe 命令；已在管理员下把其 command 改为与 HKCU 一致的 `wscript.exe "D:\neovim\launchers\open-in-neovide.vbs" "%1"`，双保险。注意：PowerShell 注册表 provider 与 .NET Registry API 对键名里的 `*` 解析不可靠（读到空值/路径异常），HKLM 写入最终用提权 `.bat` 调 `reg add` 完成；bat 内 `%1` 须写 `%%1`。备份 `archive/test/registry-nvim-backup.reg`。
 
 15. **目录归类迁移后 GUI 冷启动待人工验收（2026-12-20）**：文件已按类归入 `docs/ launchers/ scripts/ archive/`，内部路径、桩 exe、lnk、注册表均已同步改新位置。已通过的校验：无头加载配置 `cfg_ok`、exit 0；22 个链路引用文件 Test-Path 全部 OK；注册表无旧根路径残留。**尚未人工目视**：任务栏两个桩、桌面 nvim-qt vbs 入口、启动项输入法 ahk 与指示器自检、双击 `.md`/`.txt` 关联是否都能正常拉起编辑器。
@@ -584,7 +587,7 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
 - 2026-12-18：核实 Markdown 化学式/数学公式能力。浏览器预览 sammaji 插件已内置 KaTeX 0.18.7 + mhchem（`katex.ts` 引入 `katex/contrib/mhchem`，运行 bundle 实测含 mhchem/katex），直接写 `$\ce{H2O}$` 即可排上下标、离子、同位素、反应式；行内 `$...$`、块级 `$$...$$`；内联 HTML `<sub>`/`<sup>` 放行。编辑器内 render-markdown 不渲染公式，显示源码属正常。速查样例落 `_test\chem-math-test.md`，能力说明记 7.2。
 - 2026-12-18：浏览器预览表格改为横向占满。内置 `markdown.css` 把 `.markdown-body table` 设成 `display:block; width:100%`，块级表格列宽按内容收缩、整表贴左、右侧留空；`mkdp-theme.css` 覆盖为 `display:table; width:100%; table-layout:auto`，表格撑满 `#page-ctn`（max-width 900px、居中）容器，列按内容分配多余宽度。想改成「按内容宽度居中」：主题 CSS 里那段换成 `display:table; width:fit-content; margin:0 auto;`。服务端实时读取 theme.css，预览页刷新即生效。
 - 2026-12-18：环境收尾清理。清 TEMP 下 nvim/nvim.0 运行残留目录、probe 草稿（left_probe.png/rename_probe.ps1）、mkdp 预览日志；清空 `cache\nvim\luac` 编译缓存与 fidget 陈旧日志；清 state 内陈旧插件日志（conform/luasnip/mason/nvim.log，lsp.log 被运行中 LSP 占用未删）；删 run 目录旧归档 Neovide 日志（保留 rCURRENT 现场日志）。保留：shada/undo/lazy/harpoon 等状态、lazy 插件、lsp_servers、treesitter 解析器、`_perf` startuptime 基线存档、`旧脚本备份`、根目录三个 ahk `.bak` 与 scancode 还原备份。
-- 2026-12-18：修 Neovide 启动 `Invalid method: nvim_exec2`。根因：任务栏固定快捷方式裸指向 neovide.exe、未带 `--neovim-bin` 与 XDG 环境变量，回退到 PATH 上旧 0.9 内核（无该方法）。修复：任务栏/桌面两个 lnk 改指 GUI 桩 `neovidefocus.exe`（冷启动经 ps1 设环境变量 + 传新内核参数）；持久用户变量 `NEOVIM_BIN=D:\neovim\bin\nvim.exe` 兜底；`D:\neovim\bin` 前置进用户 PATH。旧 `C:\nvim\bin` 仍在 Machine PATH 前列（需管理员才能移除），已被 `NEOVIM_BIN` 兜底不受影响。闪窗即旧内核短暂拉起的控制台，修复后 focus 桩路径无可见控制台。复测两条入口冷启动子内核均为 0.12.6、D 盘配置、无报错。
+- 2026-12-18：修 Neovide 启动 `Invalid method: nvim_exec2`。根因：任务栏固定快捷方式裸指向 neovide.exe、未带 `--neovim-bin` 与 XDG 环境变量，回退到 PATH 上旧 0.9 内核（无该方法）。修复：任务栏/桌面两个 lnk 改指 GUI 桩 `neovidefocus.exe`（冷启动经 ps1 设环境变量 + 传新内核参数）；持久用户变量 `NEOVIM_BIN=D:\neovim\bin\nvim.exe` 兜底；`D:\neovim\bin` 前置进用户 PATH。旧 `C:\nvim\bin` 后于 2026-12-21 从 Machine PATH 移除（二进制保留，仅不进 PATH）。闪窗即旧内核短暂拉起的控制台，修复后 focus 桩路径无可见控制台。复测两条入口冷启动子内核均为 0.12.6、D 盘配置、无报错。
 - 2026-12-18：markdown 表格表体横线开启。`render-markdown.nvim` 默认 `pipe_table.grid=false`，表体只留竖线 + 表头/外框线；`plugins/markdown.lua` opts 加 `pipe_table = { grid = true }`，每个数据行之间也画横线。源码依据：`render/markdown/table.lua` 中间行仅在 `config.grid` 为真时 `border_row(row,'body')`。实测多行表格满网格正常，表外正文渲染不受影响。浏览器预览是 HTML+CSS 全网格，与编辑器内 extmark 渲染是两套管线。
 - 2026-12-18：主用前端切 Neovide。新建单实例聚焦/启动入口 `neovidefocus.exe`（+ `focus-or-launch-neovide.ps1`、源码 `build\neovidefocus.cs`），对照 qt 版 `nvimfocus.exe`，冷启动与快路径均实测通过；HotkeyP 热键目标填该 exe。复查修复一处 eob 占位符列：`options.lua` 的 `opt.fillchars.eob=" "` 被 vim.opt 丢弃（读回 len=0），整串赋值 `vim.o.fillchars="eob: "` 后正文以下空白。复查确认：Copilot 依赖（node v26.15、捆绑 language-server.js）在位，markdown 标题/列表/引用/代码/中文渲染正常，外部命令清单与 7.1 一致。待决残留（冗余 ctrl-l 脚本、.md 关联仍指 qt、qt 兜底脚本、AHK 里 nvim-qt.exe 条目）见第 9 节第 12 条，未删。
 - 2026-12-18：修 Copilot 接受建议后缓冲残留 `<80>@7`（即 `<End>` 键码）。磁盘字节确认残留 = `C2 80 40 37`（UTF-8 的 U+0080 + ASCII `@7`），`nvim.fn.keytrans` 解码为内部键码 **`<End>`**。来源：`copilot#Accept("")` 返回序列末尾有意追加的 `\<End>`（跳到行尾），见 copilot.vim autoload/copilot.vim:513。在 nvim 0.12.6 下，这个结尾 End 被当成普通文本写进缓冲，而不是执行光标移动（无头纯 nvim 复现：expr 映射返回编码 End 字节会落进缓冲）。已排除：html LSP 候选项全是 PlainText、newText 仅标签名；LuaSnip 展开干净；Copilot ghost 用 extmark 虚拟文本不写缓冲。修复：`plugins/tools.lua` 用 Lua expr 映射函数 `accept_strip()` 包一层，调 `copilot#Accept` 后按字节剥掉尾部 End 键码，插入建议本身的 `\<C-R>=...\<CR>` 序列不变。剥离必须用 Lua 字节运算：0x80 是非法 UTF-8 字节，vimscript 的 char2nr/字符索引会把它错位成 NUL，切片比较失败。踩过的坑：Lua 字符串里 `'\<CR>'` 的 `\<` 是非法转义（报 invalid escape sequence），回退参数直接传空串 `''`。无头校验：配置加载无报错、`<C-]>` expr/silent/nowait 绑定成功、合成序列尾部 End 被剥离、普通序列不被误删。注意：当前旧草稿文件里已写入的 `@7`/`<80>` 是历史残留，需手动删或丢弃重开；改完要重启 nvim-qt 生效。
