@@ -178,7 +178,7 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 | 文件 | 内容 |
 |---|---|
 | `config/whichkey_spec.lua` | 键位总表（`act_n`/`act_v`/`act_s`/`act_bs`/`ctrl_groups`/`ctrl_keys`/`hints_only`/`groups`）；新增键必须登记到这里才能被 which-key 显示 |
-| `config/colors.lua` | render-markdown 六级标题底色（H1 `#355C7A` / H2 `#4F7A4F` / H3 `#40777A` / H4 `#6B5A80` / H5 `#4A6B85` / H6 `#66703A`，字色 `#EBDBA2`） |
+| `config/colors.lua` | deus 之上的 treesitter 基础组微调：标题/引用/列表/链接/代码 `@markup.*` 配色。render-markdown 标题底色块已移至 `markdown-render.lua`，此处不再重复覆盖 |
 | `config/cmp_backend.lua` | 补全后端开关，`default = "blink"`，环境变量 `NVIM_CMP` 覆盖 |
 | `plugins/blink.lua` | blink.cmp，锁 `tag = v1.10.2`（main 已滚到依赖未发布的 v2），`prefer_rust`；Tab/S-Tab 用内置 `snippet_forward/backward`（弹窗可见不展开，避免 E565） |
 | `plugins/lsp.lua` | `vim.lsp.config()` + `vim.lsp.enable()` 新写法、LSP 折叠、`UserLspEnableRetry` |
@@ -186,6 +186,7 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 | `plugins/editor.lua` | 含 vim-fugitive（`:gita` 依赖它，否则 E464） |
 | `plugins/files.lua` | 已删 registers.nvim 死 spec（which-key v3 自带寄存器面板） |
 | `config/markdown-color.lua` | 自定义 render-markdown handler：就地渲染 `$\color{COLOR}{TEXT}$` 颜色宏（隐藏外壳、内部上色），16 种颜色 fg 集中在顶部 HLS 表；挂载见 `plugins/markdown.lua` `custom_handlers` |
+| `config/markdown-render.lua` | render-markdown 内置样式微调：H1–H6 标题前景/背景、引用竖线、行内代码、复选框（未完成 ☐ 灰 / 已完成 ☑ 绿）、粗斜体高亮集中在顶部 HLS 表；`opts` 片段（heading/code/quote/checkbox 样式）由 `plugins/markdown.lua` 合并；挂 ColorScheme 自动命令重设 |
 | `queries/markdown_inline/highlights.scm` | **整份覆盖** runtime 的同类文件（无 `; extends`）。唯一改动：`full_reference_link` / `collapsed_reference_link` / `shortcut_link` 的 `[` `]` 不再 `conceal ""`。原因：笔记里 `[桂林古本·太阳病篇6.24]` 这类出处标注被 treesitter 解析成 shortcut_link，原查询把方括号隐藏了。行内真链接 `[文本](url)` 的隐藏行为保持不变。**注意：Neovim 升级后此文件不会自动跟新，需重新对照 runtime 版本比较一次。** |
 
 **两个最容易搞混的事实**
@@ -254,6 +255,7 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 - 校验依据：`app/src/lib/markdown/katex.ts:4` `import "katex/contrib/mhchem"`、`:146` `katex.renderToString`；仓库测试 `katex.test.ts` 用例 `render("$\\ce{H2O}$")` 断言 `.katex` 存在；运行中服务下发的 1.46MB bundle 检出 mhchem 8 处、katex 42 处。
 - 边界：`render-markdown.nvim` 只做 Markdown 结构渲染，**不跑 KaTeX、不识别 `\ce{}` 与普通数学式**，编辑器内显示源码属正常；它只内置上标 Unicode 转换，没有下标表。要在缓冲区内也看排好的公式，需另装数学渲染就地渲染器（markview.nvim 此前因大文件跟手性差被移除，不建议轻易装回）。
 - **例外（2026-12-21 已落地）**：`$\color{COLOR}{TEXT}$` 颜色宏由自定义 handler `config/markdown-color.lua` 就地渲染——隐藏 `$`/`\color{COLOR}`/花括号外壳，内部 TEXT 按 16 种颜色（aqua/blue/black/fuchsia/green/gray/lime/maroon/navy/olive/purple/red/silver/teal/white/yellow）上色，与 `whichkey_spec.lua` 的 `C<字母>` 映射一一对应；挂载于 `plugins/markdown.lua` 的 `custom_handlers`，`extends=true` 不影响内置渲染。调色只改模块顶部 HLS 表。深底上 black/navy/olive 等已提亮为可读值。`\ce{}`、普通 `$...$` 公式仍显源码。
+- **编辑器内 Markdown 样式（2026-12-21 微调）**：标题 H1–H6 前景/背景、引用竖线、行内代码、粗斜体由 `config/markdown-render.lua` 统一配色；代码块细边框 + 语言名角标、行内代码内边距在其 opts 片段。终端字符等高，标题无法分级字号，层级靠加粗 + 配色 + 背景块 + 图标区分。删除线 `~~` 仍主动关闭（避免把剂量区间 `10~30g` 误判，见 autocmds `PlainStrike`）。
 - 注意：`$` 两侧不能留空格；`H~2~O` 是 Pandoc/Typora 方言，本预览不识别且与删除线冲突，别用。
 
 **服务端二进制（2026-12-20 补装）**
@@ -537,6 +539,8 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
 
 ## 10. 变更记录
 
+- 2026-12-21：修复选框两态雷同（结论记 7.2）。默认 nonicons `󰄱`/`󰱒` 在本机缺字回退成空框，未完成与已完成看不出区别；`markdown-render.lua` 改用通用 Unicode 符号 `☐`（灰 `#8A8A8A`）/`☑`（绿 `#7EC699`），图标 + 颜色双维度区分。GUI 截图复核两态明确。
+- 2026-12-21：微调编辑器内 Markdown 就地渲染（结论记 7.2）。新增 `config/markdown-render.lua`：H1–H6 标题前景/背景、引用竖线、行内代码、粗斜体配色集中在 HLS 表，opts 片段统一 heading/code/quote 样式（代码块细边框 + 语言名角标、行内代码内边距、引用竖线 ┃）。`plugins/markdown.lua` 用 `tbl_deep_extend` 合并该 opts。把标题底色块定义从 `colors.lua` 移到本模块，消除两套 ColorScheme 覆盖；colors.lua 只保留 `@markup.*` 基础组。无头校验六组标题底色/前景、引用、代码、粗斜体取值生效；GUI 截图复核标题色块、引用竖线、代码角标正常。备份 `markdown.lua.bak-1221b`、`colors.lua.bak-1221b`。
 - 2026-12-21：`markdown-color.lua` 颜色从 6 种补齐到 whichkey 菜单全部 16 种（结论记 7.2）。新增 blue/black/green/gray/navy/olive/silver/teal/white/yellow；深底不可见的黑/藏蓝/橄榄已提亮为可读值。单元验证 48 个 mark、16 色全命中；GUI 截图核对外壳无残留、普通公式未染色。模块备份 `markdown-color.lua.bak-1221`。
 - 2026-12-21：编辑器内就地渲染 `$\color{COLOR}{TEXT}$` 颜色宏（结论记 7.2）。新增 `config/markdown-color.lua` 自定义 render-markdown handler（`extends=true`），正则扫视口行，隐藏外壳、内部按六种颜色上色；`plugins/markdown.lua` opts 挂 `custom_handlers.markdown`。单元验证 6 条变体命中、普通公式与未识别颜色不误伤；GUI 截图核对外壳无残留、内置渲染未受影响。备份 `plugins/markdown.lua.bak-1221`。颜色值在模块 HLS 表可调。
 - 2026-12-21：有序列表重排保留起始号（结论记 7.3）。`markdown-list.lua` 原整段从 1 重编，改为以第一条原始编号为基数顺延（`base + i - 1`），插入/删除/跳号后首条不从 1 退回。无头实测起始 5 插入/删除/跳号均保留 5，起始 1 行为不变。备份 `markdown-list.lua.bak-1221`。

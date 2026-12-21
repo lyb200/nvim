@@ -31,15 +31,7 @@ local palette = {
   gray   = "#928374",
   purple = "#C678DD",
   orange = "#fe8019",
-
-  -- 标题底色块：五级全部压暗，统一配浅字，靠色相区分
-  h1     = "#355C7A",  -- 深蓝（比 H5 更深，否则和 H5 的灰蓝撞色）
-  h2     = "#4F7A4F",  -- 绿
-  h3     = "#40777A",  -- 青
-  h4     = "#6B5A80",  -- 紫
-  h5     = "#4A6B85",  -- 灰蓝
-  h6     = "#66703A",  -- 暗橄榄（不偏红，和 H2 正绿拉开色相）
-  ink    = "#EBDBA2",  -- 底色块上的文字（浅）
+  -- 标题底色块已移到 config/markdown-render.lua，不在此定义。
 }
 
 -- 组名 -> 高亮属性
@@ -83,19 +75,8 @@ local function apply()
     vim.api.nvim_set_hl(0, name, spec)
   end
 
-  -- render-markdown 的标题底色块（只对 md 生效）。默认是：
-  --   H1Bg→DiffText（亮黄）、H2Bg→DiffAdd（绿）、H3Bg→DiffChange（青绿）、
-  --   H4Bg→DiffDelete（正红）、H5Bg→Visual（亮黄）、H6Bg→CursorColumn。
-  -- 亮黄和正红都太跳。现在五级全部压暗、统一配浅字 #EBDBA2，靠色相区分：
-  --   H1 蓝 → H2 绿 → H3 青 → H4 紫 → H5 橙棕
-  -- H6 保持原来的深底 + 黄字（低饱和，反而最耐看）。
-  -- 写显式颜色而不是改 link：插件里 `hi def link` 的 def 语义就不会再覆盖回去。
-  vim.api.nvim_set_hl(0, "RenderMarkdownH1Bg", { bg = palette.h1, fg = palette.ink })
-  vim.api.nvim_set_hl(0, "RenderMarkdownH2Bg", { bg = palette.h2, fg = palette.ink })
-  vim.api.nvim_set_hl(0, "RenderMarkdownH3Bg", { bg = palette.h3, fg = palette.ink })
-  vim.api.nvim_set_hl(0, "RenderMarkdownH4Bg", { bg = palette.h4, fg = palette.ink })
-  vim.api.nvim_set_hl(0, "RenderMarkdownH5Bg", { bg = palette.h5, fg = palette.ink })
-  vim.api.nvim_set_hl(0, "RenderMarkdownH6Bg", { bg = palette.h6, fg = palette.ink })
+  -- 标题底色块（RenderMarkdownH1Bg..H6Bg）统一归 config/markdown-render.lua 管理，
+  -- 这里不再重复覆盖，避免两套 ColorScheme 自动命令互相打架。
 end
 
 local group = vim.api.nvim_create_augroup("UserColorTweak", { clear = true })

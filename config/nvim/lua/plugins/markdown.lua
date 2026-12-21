@@ -1,3 +1,5 @@
+local render = require("config.markdown-render")
+
 return {
   ---------------------------------------------------------------------
   -- 就地渲染：render-markdown.nvim
@@ -17,16 +19,15 @@ return {
       "nvim-treesitter/nvim-treesitter",
       "nvim-tree/nvim-web-devicons",
     },
-    opts = {
+    -- heading / code / quote 样式来自 render.opts（见 config/markdown-render.lua）；
+    -- 这里只覆盖运行行为与表格、颜色宏挂载。
+    opts = vim.tbl_deep_extend("force", render.opts, {
       enabled = true,
       -- ready 状态下渲染，插入模式保持原始文本，避免边写边跳
       render_modes = { "n", "c", "t" },
       debounce = 100,
       -- 超过 10MB 整个不挂（经方那个 1.8MB 的文件在范围内）
       max_file_size = 10.0,
-      -- 标题/代码块底色只铺内容宽度，不铺满整行：重绘面积小，也更清爽
-      heading = { width = "block" },
-      code = { width = "block" },
       -- 表体每个数据行之间也画横线（默认 false，只留竖线 + 表头/外框线）
       pipe_table = { grid = true },
       -- 叠加 $\color{COLOR}{TEXT}$ 颜色宏的就地渲染：隐藏外壳、内部按色上色。
@@ -34,7 +35,7 @@ return {
       custom_handlers = {
         markdown = require("config.markdown-color"),
       },
-    },
+    }),
   },
 
   ---------------------------------------------------------------------
