@@ -61,6 +61,11 @@ local overrides = {
 
   -- 行内 HTML / 转义等零散组，跟旧版 markdownEscape 一致
   ["@markup.escape"]       = { fg = palette.orange },
+
+  -- NonText：行末双宽字溢出兜底的 `>` / `<`、窗口末行截断标记 `@` 都走此组
+  -- （deus 原值链 deusGreen #98C379）。这些符号是内核内置、无法关闭；fg 直接取
+  -- Normal 背景 #2C323B，使其融入背景不可见。注意：底部 `@` 截断标记会一并隐去。
+  ["NonText"]              = { fg = "#2C323B" },
 }
 
 local function apply()

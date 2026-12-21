@@ -1,7 +1,10 @@
 ; 本文件覆盖 Neovim 自带 runtime 的 markdown_inline/highlights.scm（无 ; extends，故整体替换）。
-; 唯一改动：不再隐藏 [ ] —— 全引用链接 / 折叠引用链接 / 快捷链接的方括号保留显示。
-; 原因：笔记里 "[桂林古本·太阳病篇6.24]" 这类出处标注会被解析成 shortcut_link，
-; 原查询把 [ 和 ] conceal 成空，导致看不见。真正的行内链接 [文本](url) 仍照旧隐藏。
+; 两处改动：
+;   1) 不再隐藏 [ ] —— 全引用链接 / 折叠引用链接 / 快捷链接的方括号保留显示。
+;      原因：笔记里 "[桂林古本·太阳病篇6.24]" 这类出处标注会被解析成 shortcut_link，
+;      原查询把 [ 和 ] conceal 成空，导致看不见。真正的行内链接 [文本](url) 仍照旧隐藏。
+;   2) 不再隐藏粗体/斜体星号定界符（emphasis_delimiter）—— 四个 * 外壳始终保留显示，
+;      内部加粗/斜体由 @markup.strong / @markup.italic 负责；反引号 code_span_delimiter 继续隐藏。
 ; 文件来源：D:\neovim\share\nvim\runtime\queries\markdown_inline\highlights.scm
 
 (code_span) @markup.raw @nospell
@@ -20,10 +23,10 @@
   (hard_line_break)
 ] @string.escape
 
-; Conceal codeblock and text style markers
+; Conceal codeblock markers（反引号继续隐藏；粗体/斜体星号定界符不再 conceal，
+; 四个 * 外壳始终保留显示，内部文字由 @markup.strong / @markup.italic 负责加粗、斜体）
 ([
   (code_span_delimiter)
-  (emphasis_delimiter)
 ] @conceal
   (#set! conceal ""))
 

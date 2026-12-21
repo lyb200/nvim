@@ -1,9 +1,10 @@
 -- 源码里的 LaTeX 颜色宏：$\color{COLOR}{TEXT}$
 --
 -- 浏览器预览（KaTeX）会把外壳 $、\color{COLOR}、花括号全部去掉，只把 TEXT
--- 按颜色显示。本模块在 Neovim 就地渲染里做同样的事：隐藏开/闭外壳，内部
--- TEXT 上对应颜色高亮。由 render-markdown.nvim 的 custom_handlers 挂载到
--- markdown 语言，extends=true，不影响插件内置的标题/表格/代码等渲染。
+-- 按颜色显示。本模块在 Neovim 就地渲染里**保留外壳**，只给内部 TEXT 上对应
+-- 颜色高亮；外壳不再随光标切换显隐。由 render-markdown.nvim 的
+-- custom_handlers 挂载到 markdown 语言，extends=true，不影响插件内置的
+-- 标题/表格/代码等渲染。
 --
 -- 颜色名与 whichkey_spec.lua 的 C<字母> 映射一一对应，共 16 种：
 -- aqua / blue / black / fuchsia / green / gray / lime / maroon / navy / olive /
@@ -112,26 +113,13 @@ function M.parse(ctx)
           -- plain 查找内部文本在本行的起止列（1-based）
           local ts, te = line:find(text, s, true)
           if ts and te then
-            -- 开外壳：$ \color{COLOR}{ （文本之前），隐藏，光标进入时反隐藏
+            -- 外壳 $\color{COLOR}{ ... }$ 始终保留显示，不做 conceal 隐藏；
+            -- 只给内部 TEXT 上对应颜色高亮。（曾隐藏外壳，实测折行占位与
+            -- 显示文字脱节，离开光标后观感露空，故改为外壳全显、仅上色。）
             marks[#marks + 1] = {
-              conceal = true,
-              start_row = row,
-              start_col = s - 1,
-              opts = { end_col = ts - 1, conceal = "" },
-            }
-            -- 内部 TEXT：上对应颜色
-            marks[#marks + 1] = {
-              conceal = false,
               start_row = row,
               start_col = ts - 1,
               opts = { end_col = te, hl_group = hl },
-            }
-            -- 闭外壳：}$ （文本之后），隐藏
-            marks[#marks + 1] = {
-              conceal = true,
-              start_row = row,
-              start_col = te,
-              opts = { end_col = e, conceal = "" },
             }
           end
         end

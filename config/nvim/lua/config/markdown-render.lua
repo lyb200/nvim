@@ -70,7 +70,13 @@ M.opts = {
   quote = {
     -- 较明显的竖线（默认 ▋ 偏窄）
     icon = "┃",
+    -- 折行续行也贯穿竖线，避免次行看起来像脱离引用
+    repeat_linebreak = true,
   },
+  -- 注意：不在此设 win_options.showbreak。repeat_linebreak 官方配套的
+  -- showbreak='  ' 会被所有折行续行继承，普通段落也被缩进两格（normal 渲染态、
+  -- 插入态切回 default 时正常）。笔记以普通段落/条文为主，故续行一律顶格，
+  -- 不给引用竖线做全局让位；引用续行若竖线贴首字，再按需单独评估。
   checkbox = {
     -- 通用 Unicode 符号，不依赖 Nerd Font nonicons（默认 󰄱/󰱒 在本机缺字回退成空框）
     unchecked = { icon = "☐ ", highlight = "RenderMarkdownUnchecked" },

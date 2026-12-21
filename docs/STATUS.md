@@ -3,7 +3,7 @@
 > **新会话请先读这个文件。** 它记录这套 Neovim + 输入法环境"现在是什么状态、为什么是这样、哪些是已证实的、哪些还没解决"。
 > 配套文档：`D:\neovim\docs\README.md`（安装、目录树、性能、回退、git 部署边界）。
 > 操作日志：`D:\neovim\docs\工作记录.md`（每次实际做了什么、结论与证据、遗留事项，按时间倒序）。
-> 最后更新：2026-12-20
+> 最后更新：2026-12-21
 
 ---
 
@@ -185,8 +185,8 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 | `plugins/harpoon.lua` | harpoon2，`<leader>H` 标记、`<leader>u` 菜单 |
 | `plugins/editor.lua` | 含 vim-fugitive（`:gita` 依赖它，否则 E464） |
 | `plugins/files.lua` | 已删 registers.nvim 死 spec（which-key v3 自带寄存器面板） |
-| `config/markdown-color.lua` | 自定义 render-markdown handler：就地渲染 `$\color{COLOR}{TEXT}$` 颜色宏（隐藏外壳、内部上色），16 种颜色 fg 集中在顶部 HLS 表；挂载见 `plugins/markdown.lua` `custom_handlers` |
-| `config/markdown-render.lua` | render-markdown 内置样式微调：H1–H6 标题前景/背景、引用竖线、行内代码、复选框（未完成 ☐ 灰 / 已完成 ☑ 绿）、粗斜体高亮集中在顶部 HLS 表；`opts` 片段（heading/code/quote/checkbox 样式）由 `plugins/markdown.lua` 合并；挂 ColorScheme 自动命令重设 |
+| `config/markdown-color.lua` | 自定义 render-markdown handler：就地渲染 `$\color{COLOR}{TEXT}$` 颜色宏。**外壳始终保留显示、不做 conceal 隐藏**，只给内部 TEXT 上对应颜色高亮；16 种颜色 fg 集中在顶部 HLS 表；挂载见 `plugins/markdown.lua` `custom_handlers`。（曾隐藏外壳，实测折行占位与显示文字脱节、离开光标后观感露空，2026-12-21 改为外壳全显、仅上色。） |
+| `config/markdown-render.lua` | render-markdown 内置样式微调：H1–H6 标题前景/背景、引用竖线、行内代码、复选框（未完成 ☐ 灰 / 已完成 ☑ 绿）、粗斜体高亮集中在顶部 HLS 表；`opts` 片段（heading/code/quote/checkbox 样式）由 `plugins/markdown.lua` 合并；引用 `repeat_linebreak=true` 折行续行也贯穿竖线，配套 `win_options.showbreak` 渲染态留两格给竖线让位、避免压住续行首字；挂 ColorScheme 自动命令重设 |
 | `queries/markdown_inline/highlights.scm` | **整份覆盖** runtime 的同类文件（无 `; extends`）。唯一改动：`full_reference_link` / `collapsed_reference_link` / `shortcut_link` 的 `[` `]` 不再 `conceal ""`。原因：笔记里 `[桂林古本·太阳病篇6.24]` 这类出处标注被 treesitter 解析成 shortcut_link，原查询把方括号隐藏了。行内真链接 `[文本](url)` 的隐藏行为保持不变。**注意：Neovim 升级后此文件不会自动跟新，需重新对照 runtime 版本比较一次。** |
 
 **两个最容易搞混的事实**
@@ -255,7 +255,7 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 - 校验依据：`app/src/lib/markdown/katex.ts:4` `import "katex/contrib/mhchem"`、`:146` `katex.renderToString`；仓库测试 `katex.test.ts` 用例 `render("$\\ce{H2O}$")` 断言 `.katex` 存在；运行中服务下发的 1.46MB bundle 检出 mhchem 8 处、katex 42 处。
 - 边界：`render-markdown.nvim` 只做 Markdown 结构渲染，**不跑 KaTeX、不识别 `\ce{}` 与普通数学式**，编辑器内显示源码属正常；它只内置上标 Unicode 转换，没有下标表。要在缓冲区内也看排好的公式，需另装数学渲染就地渲染器（markview.nvim 此前因大文件跟手性差被移除，不建议轻易装回）。
 - **例外（2026-12-21 已落地）**：`$\color{COLOR}{TEXT}$` 颜色宏由自定义 handler `config/markdown-color.lua` 就地渲染——隐藏 `$`/`\color{COLOR}`/花括号外壳，内部 TEXT 按 16 种颜色（aqua/blue/black/fuchsia/green/gray/lime/maroon/navy/olive/purple/red/silver/teal/white/yellow）上色，与 `whichkey_spec.lua` 的 `C<字母>` 映射一一对应；挂载于 `plugins/markdown.lua` 的 `custom_handlers`，`extends=true` 不影响内置渲染。调色只改模块顶部 HLS 表。深底上 black/navy/olive 等已提亮为可读值。`\ce{}`、普通 `$...$` 公式仍显源码。
-- **编辑器内 Markdown 样式（2026-12-21 微调）**：标题 H1–H6 前景/背景、引用竖线、行内代码、粗斜体由 `config/markdown-render.lua` 统一配色；代码块细边框 + 语言名角标、行内代码内边距在其 opts 片段。终端字符等高，标题无法分级字号，层级靠加粗 + 配色 + 背景块 + 图标区分。删除线 `~~` 仍主动关闭（避免把剂量区间 `10~30g` 误判，见 autocmds `PlainStrike`）。
+- **编辑器内 Markdown 样式（2026-12-21 微调）**：标题 H1–H6 前景/背景、引用竖线、行内代码、粗斜体由 `config/markdown-render.lua` 统一配色；代码块细边框 + 语言名角标、行内代码内边距在其 opts 片段。终端字符等高，标题无法分级字号，层级靠加粗 + 配色 + 背景块 + 图标区分。删除线 `~~` 仍主动关闭（避免把剂量区间 `10~30g` 误判，见 autocmds `PlainStrike`）。引用块折行续行也重复竖线（`repeat_linebreak`），配套 `win_options.showbreak` 渲染态留两格给竖线让位、避免压住续行首字。长行按窗口列宽软折行，中文之间无空白、无法按标点智能换行，属终端编辑器限制；源码本身未断行。经隔离实验（去颜色 handler、去 render opts 两组）折行点均不变；并用 `git worktree` 检出颜色宏提交前的 `14ac3c4` 快照，在同 960 宽窗口、同样本、光标同行下对照，第一行断点完全一致（都止于"心下"，续行从"满"开始）。折行基础配置近期未改，该软折行**非本次 markdown 改动引入的回归**。结构性差距：编辑器左侧有行号列（numberwidth=4）+ signcolumn（1 列）+ 引用竖线缩进，浏览器预览无这些占用，正文从最左连续排，故折得更靠后；引用块因左侧竖线+缩进可用宽度略窄，折得比普通段落稍早。颜色宏 `$\color{COLOR}{TEXT}$` 外壳**始终显示、仅内部上色**（见 `markdown-color.lua`）：曾用 conceal 隐藏外壳，对照实验证明隐藏与否折行断点不变；但隐藏后外壳随光标 anti-conceal 切换显隐，占位与显示文字脱节、离开光标后观感露空，故改为外壳全显。
 - 注意：`$` 两侧不能留空格；`H~2~O` 是 Pandoc/Typora 方言，本预览不识别且与删除线冲突，别用。
 
 **服务端二进制（2026-12-20 补装）**
@@ -533,12 +533,19 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
 
 15. **目录归类迁移后 GUI 冷启动待人工验收（2026-12-20）**：文件已按类归入 `docs/ launchers/ scripts/ archive/`，内部路径、桩 exe、lnk、注册表均已同步改新位置。已通过的校验：无头加载配置 `cfg_ok`、exit 0；22 个链路引用文件 Test-Path 全部 OK；注册表无旧根路径残留。**尚未人工目视**：任务栏两个桩、桌面 nvim-qt vbs 入口、启动项输入法 ahk 与指示器自检、双击 `.md`/`.txt` 关联是否都能正常拉起编辑器。
 16. **HotkeyP 热键条目目标待对齐桩（2026-12-20 已定位并入库）**：配置文件 `N:\tools\myHotKeyP.htk` 已找到，备份到 `launchers\myHotKeyP.htk` 纳入 git。磁盘实测两条 `neovidefocus.exe` 条目目标为本体裸入口 `D:\neovim\neovide\neovide.exe`，与任务栏/桌面用的单实例桩 `D:\neovim\launchers\neovidefocus.exe` 不一致；需在 HotkeyP 界面把这两条目标改到桩（htk 运行中由进程维护，建议界面改，不手改磁盘文件）。其余条目（Everything/Edge/Office/okular/vscode/wt/PotPlayer）为其他软件热键，随 htk 整体备份。
+18. **markdown 普通段落 wrap 续行右缩（已修复，2026-12-21）**：根因是 render-markdown `win_options.showbreak = { default="", rendered="  " }`——Normal 渲染态注入两空格到所有折行续行，插入态切 default 清空，故插入正常、Normal 缩进。修复：去掉该 showbreak 让位，续行一律顶格，保留 `quote.repeat_linebreak=true`；GUI 截图四行左缘对齐、引用行无压字。已排除 breakindent、TS indentexpr、render-markdown 开关、TS 解析、list、wrapmargin/textwidth、行号列。
+    - **行尾浅绿色 `>` 已定性（2026-12-21，非回归、非插件、无法关闭）**：折行长行非末屏行末偶现的绿色 `>`，**不是 listchar/extmark/sign/插件符号**——探针全 ns extmark 枚举无 `>`、禁用 render-markdown 仍在、关 list 仍在、wrap on 故非 extends/precedes、config 无正文符号绘制代码。根因是上游 Neovim/Vim 内置 `src/nvim/drawline.c`：当一个**双宽字符（中文/全角）**放不下最后一个屏幕格时，末列用 `>` 替换、提示"有双宽字被移到下一屏行"（左侧放不下画 `<`）；高亮 `HLF_AT`（NonText 组）。这是上游内置行为，**无配置选项可关闭**（vim/vim#16534 以 not planned 关闭，core 成员："feature, not a bug"）。是否出现取决于折行点是否卡在双宽字格边界：窗口宽/字体/文本一变折行位置就变，故有的屏行有、有的无，并非今天改动引入；基线提交前就存在。颜色随 NonText 主题，若嫌突兀只能调 NonText 颜色，`>` 字符本身去不掉。细节见工作记录 2026-12-21 条。
+    - **NonText 已融入背景（2026-12-21，方案 B 收尾）**：`colors.lua` overrides 加 `["NonText"]={fg="#2C323B"}`（Normal 背景色），行末双宽字兜底 `>`/`<` 与底部截断标记 `@` 同走 NonText，一并融入背景不可见；符号本身内核内置、无法关闭。连带：底部 `@` 截断标记也隐去。
+    - **粗体/斜体星号外壳保留、内部加粗（2026-12-21，已修复）**：根因在自定义 TS 查询 `queries/markdown_inline/highlights.scm`，`emphasis_delimiter`（粗体 `**`、斜体 `*` 定界符）与反引号一起被 `#set! conceal ""`，非光标行星号隐藏、anti-conceal 仅光标行显示，离开后折行末露空。修复：从 conceal 组移除 `emphasis_delimiter`，反引号继续隐藏；星号外壳始终显示，内部加粗/斜体由 `@markup.strong`/`@markup.italic` 负责。GUI 复核 4294/4296 两行星号可见、内部加粗。删除线 `~~` 查询未动，仍链回 Normal。
+    - **上游反馈已搁置（2026-12-21，用户决定不提交）**：API 检索 `neovim/neovim` 无同类开放 issue；vim/vim#16534 已 not planned。本机无 gh CLI、无 token、内置浏览器 GitHub 重置，提交渠道阻塞。用户最终决定不上游提交；本地符号已融背景，不影响使用。日后若重提，需先解决提交渠道（gh+PAT 或日常浏览器手动建 issue）。
 17. **GitHub 网页通路（FastGithub 服务，2026-12-20 已打通）**：主站直连被链路干扰（各可达 IP 超时 / 回占位 "OK" / 400），纯 hosts 换 IP 无效。已用现有 FastGithub v2.1.4 装为 Windows 服务 `fastgithub`（Automatic 开机自启）：本地反代 127.0.0.1/::1 的 443、80、22、9418，DNS 拦截 `github.com→127.0.0.1`，自签 CA `CN=FastGithub`（Thumbprint `0EA149F0F7B98161D812729C625706390F18F1C2`）已在 `Cert:\CurrentUser\Root`；内置浏览器实测 `/login` 完整渲染、无证书告警。遗留：① 服务控制（启停/卸载）需管理员，普通 shell `Start-Service` 报 `Cannot open 'fastgithub' service`；② 内置浏览器未登录，建仓需在日常浏览器（Edge/Chrome，读同一系统证书库）登录账号后操作；③ FastGithub 为 2022 老版本，上游可达性随网络波动；④ 本地仓库已关联远程 `git@github.com:lyb200/nvim.git`（SSH）并推送 `main`，67 文件与本地一致。SSH 已修复：FastGithub 本地 DNS 拦截把 `ssh.github.com` 劫到 `127.0.0.1:443` 反代导致握手被关；`~/.ssh/config` 的 `HostName` 改为直连上游 IP `20.205.243.160:443` 绕过拦截，`ssh -T git@github.com` 认证成功。旧仓库 `nvim-old` origin 也已切 SSH。风险：IP 写死，节点更换失效时换同段可达 IP（见工作记录 2026-12-20 17:50 条）。回滚：管理员 `fastgithub.exe stop` 卸服务、停 fastgithub/dnscrypt 进程、删根证书 Thumbprint `0EA149F0...`、用 `archive\hosts-backup-1220*.txt` 还原 hosts。
 
 ---
 
 ## 10. 变更记录
 
+- 2026-12-21：颜色宏改为外壳全显、仅内部上色（结论记 7.2）。`markdown-color.lua` 去掉开/闭外壳的 conceal 隐藏标记，`$\color{COLOR}{TEXT}$` 外壳始终保留显示，只给内部 TEXT 上对应颜色。起因：用户反馈光标进入条文行外壳可见、离开后外壳隐藏，观感露空像换行；对照实验（隐藏 vs 全显）证明折行断点完全相同，露空来自外壳随 anti-conceal 切换显隐、占位与显示脱节。GUI 复核两态外壳一致显示、aqua/purple 内部上色正常，lua 语法校验 ok。
+- 2026-12-21：引用块折行续行补贯穿竖线（结论记 7.2）。用户反馈长引用行"心下满"被折到次行；核实源码本就是单一物理行，断行是 wrap 软折行。`markdown-render.lua` 开 `quote.repeat_linebreak=true`，续行也重复竖线；配套 `win_options.showbreak` 渲染态留两格给竖线让位——否则重复竖线会压住续行首字（实测"满"字被覆盖丢失）。GUI 截图复核续行首字完整、竖线贯穿，普通段落续行缩进正常。后续隔离实验（去颜色 handler、去 render opts 两组）折行点均不变，git 历史确认折行基础配置近期未改，该软折行非本次改动回归；经确认保持 wrap 现状。
 - 2026-12-21：修复选框两态雷同（结论记 7.2）。默认 nonicons `󰄱`/`󰱒` 在本机缺字回退成空框，未完成与已完成看不出区别；`markdown-render.lua` 改用通用 Unicode 符号 `☐`（灰 `#8A8A8A`）/`☑`（绿 `#7EC699`），图标 + 颜色双维度区分。GUI 截图复核两态明确。
 - 2026-12-21：微调编辑器内 Markdown 就地渲染（结论记 7.2）。新增 `config/markdown-render.lua`：H1–H6 标题前景/背景、引用竖线、行内代码、粗斜体配色集中在 HLS 表，opts 片段统一 heading/code/quote 样式（代码块细边框 + 语言名角标、行内代码内边距、引用竖线 ┃）。`plugins/markdown.lua` 用 `tbl_deep_extend` 合并该 opts。把标题底色块定义从 `colors.lua` 移到本模块，消除两套 ColorScheme 覆盖；colors.lua 只保留 `@markup.*` 基础组。无头校验六组标题底色/前景、引用、代码、粗斜体取值生效；GUI 截图复核标题色块、引用竖线、代码角标正常。备份 `markdown.lua.bak-1221b`、`colors.lua.bak-1221b`。
 - 2026-12-21：`markdown-color.lua` 颜色从 6 种补齐到 whichkey 菜单全部 16 种（结论记 7.2）。新增 blue/black/green/gray/navy/olive/silver/teal/white/yellow；深底不可见的黑/藏蓝/橄榄已提亮为可读值。单元验证 48 个 mark、16 色全命中；GUI 截图核对外壳无残留、普通公式未染色。模块备份 `markdown-color.lua.bak-1221`。
