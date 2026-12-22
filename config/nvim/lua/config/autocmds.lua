@@ -200,6 +200,22 @@ autocmd("FileType", {
 })
 
 -- =====================================================================
+-- Markdown 标题/代码块折叠：走 treesitter foldexpr（0.9+ 内置）
+-- foldmethod/foldexpr 是窗口级选项，用 opt_local 设当前窗口；
+-- 大文件保护在 BufWinEnter 会把大文件改回 manual，不会被这里覆盖。
+-- 折叠层级由 markdown parser 的 heading / code_block / list 节点给出。
+-- =====================================================================
+augroup("MarkdownFold", { clear = true })
+autocmd("FileType", {
+  group = "MarkdownFold",
+  pattern = { "markdown", "markdown.pandoc" },
+  callback = function()
+    vim.opt_local.foldmethod = "expr"
+    vim.opt_local.foldexpr = "v:lua.vim.treesitter.foldexpr()"
+  end,
+})
+
+-- =====================================================================
 -- 窗口尺寸调整时自动平衡
 -- =====================================================================
 augroup("ResizeSplit", { clear = true })

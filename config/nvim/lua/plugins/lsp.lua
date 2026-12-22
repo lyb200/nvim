@@ -17,6 +17,9 @@ local servers = {
   ts_ls = { cmd = { npm_bin("tsserver", "typescript-language-server"), "--stdio" } },
   pyright = { cmd = { npm_bin("pyright", "pyright-langserver"), "--stdio" } },
   lua_ls = { cmd = { lsp_root .. "/sumneko_lua/extension/server/bin/lua-language-server.exe" } },
+  -- Markdown LSP：filetypes(markdown/markdown.mdx)、root_markers(.marksman.toml/.git)
+  -- 由 nvim-lspconfig 自带 lsp/marksman.lua 提供，这里只覆盖本地二进制路径。
+  marksman = { cmd = { lsp_root .. "/marksman/marksman.exe", "server" } },
 }
 
 return {

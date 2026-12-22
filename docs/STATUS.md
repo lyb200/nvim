@@ -227,9 +227,11 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 | fd | find_files 后备查找命令 | OK（scoop） |
 | fzf | — | 已装但**未被调用**（fzf-native 未编译、已停用） |
 
-**C. LSP 本地二进制**（不在 PATH，在 `D:\neovim\data\nvim-data\lsp_servers`，9 个全部就位）
+**C. LSP 本地二进制**（不在 PATH，在 `D:\neovim\data\nvim-data\lsp_servers`，10 个全部就位）
 
-`bashls`、`cssls`、`cssmodules_ls`、`html`、`jsonls`、`pyright`、`sumneko_lua`、`tsserver`、`yamlls` — 逐个路径实测 OK。
+`bashls`、`cssls`、`cssmodules_ls`、`html`、`jsonls`、`pyright`、`sumneko_lua`、`tsserver`、`yamlls`、`marksman` — 逐个路径实测 OK。
+
+**marksman（Markdown LSP，2026-12-22 接入）**：仓库 `artempyanykh/marksman`，独立二进制，放 `lsp_servers/marksman/marksman.exe`，启动命令 `marksman server`；filetypes（markdown/markdown.mdx）、root_markers（.marksman.toml/.git）由 nvim-lspconfig 自带 `lsp/marksman.lua` 提供，`lsp.lua` servers 表只覆盖本地二进制路径。能力：标题/工作区符号、补全、悬停、跳转定义、引用、诊断、code lens、重命名。**未开启 LSP foldingRange provider**（实测 `server_capabilities.foldingRangeProvider = nil`；`client.capabilities.textDocument.foldingRange` 是客户端宣告能力，不能代表服务端实现），Markdown 标题折叠走 treesitter foldexpr（见 7.8）。最新 release `2026-12-18`（20.8MB，经 gh-proxy.com 镜像下载；本机直连 GitHub release 资产超时，Schannel 吊销检查不可达需 `--ssl-no-revoke`）。
 
 **D. 格式化器（conform.nvim）**
 
@@ -427,6 +429,23 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 - 备份 `whichkey_spec.lua.bak-1220f`；回滚：还原备份，或把 `set_list` 里 `silent` 改回恒 `true`。
 - 无头核对：`\f` `silent=0`；`\w` / `\W` / `\Sc`（带 `<cr>`）仍 `silent=1`。
 - 生效：重启 nvim，或重 source `whichkey_spec.lua` 并重触发映射注册。用户重启后目视确认 `\f` 命令行即时显示，问题已好（2026-12-20）。
+
+### 7.8 Markdown 标题/代码块折叠（2026-12-22 落地）
+
+**方案**：`autocmds.lua` 新建 `MarkdownFold` 组，`FileType` 命中 `markdown` / `markdown.pandoc` 时局部设
+
+```lua
+vim.opt_local.foldmethod = "expr"
+vim.opt_local.foldexpr = "v:lua.vim.treesitter.foldexpr()"
+```
+
+- 折叠层级由 markdown treesitter parser 的 `heading` / `code_block` / `list` 节点给出；headless 采样实测 H1→level 1、H2→2、H3→3，代码块、嵌套列表各自成折叠区。
+- 全局 `foldlevel=99`（options.lua），打开文件默认全部展开，手动折叠。
+- **折叠键（Vim 内置，无需额外映射）**：`za` 切换当前折叠；`zA` 递归切换（含内层）；`zo` 展开当前；`zc` 折叠当前；`zr` 展开一层；`zM` 全部折叠；`zm` 折叠一层。
+- **与大文件保护不冲突**：大文件（≥7MB 或 >60000 行）在 `BufWinEnter` 被改回 `foldmethod=manual`，覆盖这里的 expr 折叠。
+- **与 LSP 折叠不冲突**：marksman 服务端未开启 `foldingRange` provider（见 7.1 C 节）；即便其他 LSP 上报，`lsp.lua` 的 LspAttach 折叠段在 `foldexpr ~= "0"` 时跳过，不会覆盖 treesitter foldexpr。
+- 自检：`scripts/marksman-check.lua` + 包装 `scripts/marksman-check.ps1`，headless 打开 `archive/test/render-audit.md`，复核 marksman 已 attach、`foldmethod=expr`、`foldexpr` 非 `"0"`、parser 活动、无 ERROR；退出码 0=通过、1=失败。
+- 备份：`lsp.lua.bak-1222-marksman`、`autocmds.lua.bak-1222-marksman`（同目录）；回滚还原备份即可。
 
 ---
 
