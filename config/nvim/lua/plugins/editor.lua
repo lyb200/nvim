@@ -60,10 +60,12 @@ return {
           augend.constant.new({ elements = { "yes", "no" } }),
         },
       })
-      vim.keymap.set("n", "<C-a>", function() require("dial.map").inc_normal() end, { desc = "增加" })
-      vim.keymap.set("n", "<C-x>", function() require("dial.map").dec_normal() end, { desc = "减少" })
-      vim.keymap.set("v", "<C-a>", function() require("dial.map").inc_visual() end, { desc = "增加" })
-      vim.keymap.set("v", "<C-x>", function() require("dial.map").dec_visual() end, { desc = "减少" })
+      -- 注意：inc_normal()/dec_normal() 返回的是命令序列字符串，必须用
+      -- manipulate() 在函数内执行；包进函数却丢弃返回值会导致按键无效。
+      vim.keymap.set("n", "<C-a>", function() require("dial.map").manipulate("increment", "normal") end, { desc = "增加" })
+      vim.keymap.set("n", "<C-x>", function() require("dial.map").manipulate("decrement", "normal") end, { desc = "减少" })
+      vim.keymap.set("v", "<C-a>", function() require("dial.map").manipulate("increment", "visual") end, { desc = "增加" })
+      vim.keymap.set("v", "<C-x>", function() require("dial.map").manipulate("decrement", "visual") end, { desc = "减少" })
     end,
   },
 
