@@ -192,7 +192,7 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 | `plugins/files.lua` | 已删 registers.nvim 死 spec（which-key v3 自带寄存器面板） |
 | `config/markdown-color.lua` | 自定义 render-markdown handler：就地渲染 `$\color{COLOR}{TEXT}$` 颜色宏。**外壳始终保留显示、不做 conceal 隐藏**，只给内部 TEXT 上对应颜色高亮；16 种颜色 fg 集中在顶部 HLS 表；挂载见 `plugins/markdown.lua` `custom_handlers`。（曾隐藏外壳，实测折行占位与显示文字脱节、离开光标后观感露空，2026-12-21 改为外壳全显、仅上色。） |
 | `config/markdown-render.lua` | render-markdown 内置样式微调：H1–H6 标题前景/背景、行内代码、复选框（未完成 ☐ 灰 / 已完成 ☑ 绿）、粗斜体高亮集中在顶部 HLS 表；`opts` 片段（heading/code/quote/checkbox 样式）由 `plugins/markdown.lua` 合并；**引用块渲染已关闭**（`quote.enabled=false`），行首原文 `>` 始终保留，不再用竖线图标覆盖（旧 `icon=┃`/`repeat_linebreak` 已移除）；挂 ColorScheme 自动命令重设 |
-| `queries/markdown_inline/highlights.scm` | **整份覆盖** runtime 的同类文件（无 `; extends`）。唯一改动：`full_reference_link` / `collapsed_reference_link` / `shortcut_link` 的 `[` `]` 不再 `conceal ""`。原因：笔记里 `[桂林古本·太阳病篇6.24]` 这类出处标注被 treesitter 解析成 shortcut_link，原查询把方括号隐藏了。行内真链接 `[文本](url)` 的隐藏行为保持不变。**注意：Neovim 升级后此文件不会自动跟新，需重新对照 runtime 版本比较一次。** |
+| `queries/markdown_inline/highlights.scm` | **整份覆盖** runtime 的同类文件（无 `; extends`）。两处改动：① `full_reference_link` / `collapsed_reference_link` / `shortcut_link` 的 `[` `]` 不再 `conceal ""`（笔记里 `[桂林古本·太阳病篇6.24]` 这类出处标注被解析成 shortcut_link，原查询把方括号隐藏了）；② `emphasis_delimiter`（粗体 `**`、斜体 `*` 定界符）从 conceal 组移除，星号外壳始终保留显示，内部加粗/斜体由 `@markup.strong`/`@markup.italic` 负责。行内真链接 `[文本](url)` 的隐藏行为保持不变。**为何不改成 `; extends`（2026-12-22 评估）**：`extends` 只把本地查询与 base 合并（treesitter.txt 293-297），不提供移除/撤销 base 已有匹配与 `#set!` 指令的机制；本配置两处自定义恰好是**取消 runtime 默认隐藏**，extends 合并后 base 的 conceal 仍命中同一节点，外壳会重新被隐藏，故维持整体替换。**注意：Neovim 大版本升级后此文件不会自动跟新，需重新对照 runtime 版本比较一次。** |
 
 **两个最容易搞混的事实**
 
@@ -548,10 +548,17 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
 
 18. **markdown 渲染「改动/隐藏原字符」专项审计（2026-12-22，已盘点未改配置）**：通读配置 + render-markdown 源码 + treesitter 查询，headless 导出 37 条 extmark 实证。结论分四类——A 隐藏原字符（代码块围栏/复选框/水平线/行内代码反引号/链接定界符+URL/图片定界符+URL/HTML 实体/`==高亮==`/HTML 注释）；B 图标 overlay 覆盖（标题 `#`/列表符号/复选框/水平线/代码边框）；C 仅上色字重不改外壳（粗斜体、行内代码底色、颜色宏外壳全显、引用 `>` 已关渲染）；D 仅缩进背景装饰。基线：全局 conceallevel=0，但渲染态被插件切到 level 3（settings 1887）， conceal 规则生效。样本高频隐藏项仅代码块围栏；链接/图片/复选框/水平线/`==`/行内代码均 0。完整清单与可选调整方向见 `archive/test/render-audit-report.md`。**待用户拍板**是否关 A 类隐藏、是否保留 B 类图标覆盖；本次未动 config。
 
+19. **配置解耦加固（2026-12-22，已落地）**：
+    - 新增 headless 自检 `scripts/config-check.lua` + 包装 `scripts/config-check.ps1`：加载整套配置，逐一 pcall require 16 个自定义模块，收集 notify WARN/ERROR，检查 markdown parser / extmarks / 关键高亮组；退出码 0=通过、1=失败。nvim 或插件升级后先跑一遍回归。
+    - `init.lua` 加载入口补 pcall 守卫：`wk_spec.maps()`、`markdown-list.setup()` 失败只 WARN、不中断后续加载；骨架模块保持直接 require（失败尽早暴露）。备份 `init.lua.bak-1222`。
+    - 查询文件 extends 化评估后**维持整体替换**，理由见 7 节查询条目。
+    - 遗留：其余插件 opts 集中收进 config 层暂缓（收益小、改动面大）；后续新增自定义模块需同步补进 `config-check.lua` 的 modules 表。
+
 ---
 
 ## 10. 变更记录
 
+- 2026-12-22：配置解耦加固（自检脚本 + 加载守卫；查询 extends 评估后维持整体替换）。新增 `scripts/config-check.lua` + 包装 `scripts/config-check.ps1`：headless 加载整套配置，逐一 pcall require 16 个自定义模块、收集 notify WARN/ERROR、检查 markdown parser/extmarks/关键高亮组，退出码 0=通过、1=失败。`init.lua` 的 `wk_spec.maps()`、`markdown-list.setup()` 包 pcall 守卫，失败只 WARN 不中断；备份 `init.lua.bak-1222`。查询 `highlights.scm` 评估 `; extends` 后不改：`extends` 只合并不撤销 base 已下发的 conceal 指令，本配置两处自定义正是取消 runtime 默认隐藏，extends 后外壳会重新被隐藏。自检改动前后均 PASS（16/16、extmarks 37、hl 齐全）。
 - 2026-12-21：颜色宏改为外壳全显、仅内部上色（结论记 7.2）。`markdown-color.lua` 去掉开/闭外壳的 conceal 隐藏标记，`$\color{COLOR}{TEXT}$` 外壳始终保留显示，只给内部 TEXT 上对应颜色。起因：用户反馈光标进入条文行外壳可见、离开后外壳隐藏，观感露空像换行；对照实验（隐藏 vs 全显）证明折行断点完全相同，露空来自外壳随 anti-conceal 切换显隐、占位与显示脱节。GUI 复核两态外壳一致显示、aqua/purple 内部上色正常，lua 语法校验 ok。
 - 2026-12-21：引用块折行续行补贯穿竖线（结论记 7.2）。用户反馈长引用行"心下满"被折到次行；核实源码本就是单一物理行，断行是 wrap 软折行。`markdown-render.lua` 开 `quote.repeat_linebreak=true`，续行也重复竖线；配套 `win_options.showbreak` 渲染态留两格给竖线让位——否则重复竖线会压住续行首字（实测"满"字被覆盖丢失）。GUI 截图复核续行首字完整、竖线贯穿，普通段落续行缩进正常。后续隔离实验（去颜色 handler、去 render opts 两组）折行点均不变，git 历史确认折行基础配置近期未改，该软折行非本次改动回归；经确认保持 wrap 现状。
 - 2026-12-21：修复选框两态雷同（结论记 7.2）。默认 nonicons `󰄱`/`󰱒` 在本机缺字回退成空框，未完成与已完成看不出区别；`markdown-render.lua` 改用通用 Unicode 符号 `☐`（灰 `#8A8A8A`）/`☑`（绿 `#7EC699`），图标 + 颜色双维度区分。GUI 截图复核两态明确。

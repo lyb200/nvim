@@ -28,15 +28,25 @@ require("config.autocmds")
 require("config.cnpairs")   -- 中文标点配对/退格：独立于 nvim-autopairs，启动即注册
 
 -- 键位总表：映射在 init 阶段建好，提示在 which-key 加载后注册
+-- 注册过程包 pcall：哪一组映射注册失败只告警，不中断后续配置加载
 local wk_spec = require("config.whichkey_spec")
-wk_spec.maps()
+local ok_maps, err_maps = pcall(wk_spec.maps)
+if not ok_maps then
+  vim.notify("whichkey_spec.maps 注册失败：" .. tostring(err_maps), vim.log.levels.WARN)
+end
 
 -- 自定义模块
 pcall(require, "config.mdtable")   -- 任意尺寸表格：:MkTable 9x9
 pcall(require, "config.functions")
 pcall(require, "config.livepreview")
 pcall(require, "config.runner")
-require("config.markdown-list").setup()  -- 有序列表自动连贯重排
+-- 有序列表自动连贯重排：同样包 pcall，失败不中断加载
+local ok_list, err_list = pcall(function()
+  require("config.markdown-list").setup()
+end)
+if not ok_list then
+  vim.notify("markdown-list.setup 失败：" .. tostring(err_list), vim.log.levels.WARN)
+end
 
 -- =====================================================================
 --  启动参数留痕 + 退出前强制写 shada
