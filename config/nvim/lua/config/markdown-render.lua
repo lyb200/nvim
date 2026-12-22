@@ -1,4 +1,4 @@
--- render-markdown.nvim 的样式微调：标题层级背景、引用竖线、代码块、粗斜体。
+-- render-markdown.nvim 的样式微调：标题层级背景、代码块、粗斜体。
 --
 -- 背景主题 deus 为深底（约 #2C323B，前景 #EBD2B2）。这里把插件内置高亮组
 -- 显式覆盖成一套协调、深底可读的取值；颜色集中在下面 HLS 表，要调色只改这里。
@@ -68,10 +68,9 @@ M.opts = {
     inline_pad = 1,
   },
   quote = {
-    -- 较明显的竖线（默认 ▋ 偏窄）
-    icon = "┃",
-    -- 折行续行也贯穿竖线，避免次行看起来像脱离引用
-    repeat_linebreak = true,
+    -- 关闭块引用竖线渲染：行首始终保留原文 `>`，不再用 overlay 图标覆盖
+    -- （旧配置 icon="┃"、repeat_linebreak=true 已移除）
+    enabled = false,
   },
   -- 注意：不在此设 win_options.showbreak。repeat_linebreak 官方配套的
   -- showbreak='  ' 会被所有折行续行继承，普通段落也被缩进两格（normal 渲染态、
