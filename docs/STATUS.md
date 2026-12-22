@@ -233,6 +233,8 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 
 **marksman（Markdown LSP，2026-12-22 接入）**：仓库 `artempyanykh/marksman`，独立二进制，放 `lsp_servers/marksman/marksman.exe`，启动命令 `marksman server`；filetypes（markdown/markdown.mdx）、root_markers（.marksman.toml/.git）由 nvim-lspconfig 自带 `lsp/marksman.lua` 提供，`lsp.lua` servers 表只覆盖本地二进制路径。能力：标题/工作区符号、补全、悬停、跳转定义、引用、诊断、code lens、重命名。**未开启 LSP foldingRange provider**（实测 `server_capabilities.foldingRangeProvider = nil`；`client.capabilities.textDocument.foldingRange` 是客户端宣告能力，不能代表服务端实现），Markdown 标题折叠走 treesitter foldexpr（见 7.8）。最新 release `2026-12-18`（20.8MB，经 gh-proxy.com 镜像下载；本机直连 GitHub release 资产超时，Schannel 吊销检查不可达需 `--ssl-no-revoke`）。
 
+**2026-12-22 GUI 目视验收（Neovide + `archive/test/marksman-demo.md` 样本）**：`gd` 跳转定义、`grr` 查引用（quickfix 列标题自身 + 两处链接）、`grn`/`<leader>ln` 重命名（标题文字与链接锚点 slug 联动更新；链接**显示文字**不随标题改，属 marksman 行为）、补全（`[` 后继续输入文字才弹本文档条目候选，单独 `[` 不触发）均正常。诊断对内部锚点断链**不告警**（写 `#不存在标题zzz` 断链仍 0 诊断），属本版本/配置边界；marksman 诊断覆盖面有限，主要价值在跳转/引用/补全/符号导航。演示改动未写盘，样本已还原。
+
 **D. 格式化器（conform.nvim）**
 
 | 命令 | 用途 | 状态 |
