@@ -137,6 +137,11 @@ vim.g.loaded_netrwPlugin = 1
 -- 注意：不能写成 opt.fillchars.eob = " "，vim.opt 对子选项的空格值会被丢弃，
 -- 整串赋值才会保留（实测前者读回 len=0，eob 仍回退成默认占位符）。
 vim.o.fillchars = "eob: "
+-- 带圈数字 ①-⑳（U+2460-2473）在内核里属 Ambiguous 宽度，默认只占 1 列；
+-- 回退宋体的全角字形被左右裁，外圈显示不全。这里显式按全角 2 列覆盖。
+vim.fn.setcellwidths({
+  { 0x2460, 0x2473, 2 },
+})
 opt.shortmess:append("c")            -- 补全菜单不输出多余消息
 opt.iskeyword:append("-")
 opt.whichwrap:append("<,>,[,]")
