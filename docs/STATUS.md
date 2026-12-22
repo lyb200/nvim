@@ -552,6 +552,7 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
     - 新增 headless 自检 `scripts/config-check.lua` + 包装 `scripts/config-check.ps1`：加载整套配置，逐一 pcall require 16 个自定义模块，收集 notify WARN/ERROR，检查 markdown parser / extmarks / 关键高亮组；退出码 0=通过、1=失败。nvim 或插件升级后先跑一遍回归。
     - `init.lua` 加载入口补 pcall 守卫：`wk_spec.maps()`、`markdown-list.setup()` 失败只 WARN、不中断后续加载；骨架模块保持直接 require（失败尽早暴露）。备份 `init.lua.bak-1222`。
     - 查询文件 extends 化评估后**维持整体替换**，理由见 7 节查询条目。
+    - **大升级提醒约定（2026-12-22 用户明确要求）**：一旦 Neovim 发生**大版本升级**（如 0.12 → 0.13 / 1.0，含内核二进制替换），主动提醒用户对照 runtime 新查询复核 `queries/markdown_inline/highlights.scm`（整体替换、不会自动跟新）：核对节点类型 / capture / conceal 规则是否对得上，确认星号外壳、三类引用链接方括号仍保留可见。小版本补丁升级不必专门处理。
     - 遗留：其余插件 opts 集中收进 config 层暂缓（收益小、改动面大）；后续新增自定义模块需同步补进 `config-check.lua` 的 modules 表。
 
 ---
