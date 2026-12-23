@@ -17,6 +17,10 @@
 
 三个 `.cmd` 都把 4 个 XDG 变量封装好了，双击 / 从命令行调用即可。
 
+### 旧版 0.9.0-dev（独立隔离）
+
+旧版内核 `C:\nvim\bin\nvim.exe`、旧配置 `C:\Users\Sameul\AppData\Local\nvim`，与新版完全隔离。桌面快捷方式 **`Neovim 0.9 旧版.lnk`** → `C:\nvim\start-nvim-old.vbs`：脚本在会话内删掉指向 `D:\neovim` 的五个 XDG 变量，让 0.9 走默认旧配置路径，再启动 `C:\nvim\bin\nvim-qt.exe --nvim C:\nvim\bin\nvim.exe`。启动器、图标、快捷方式都在 `C:\nvim\` 与桌面，不进本仓库。终端版手动开：先 `Remove-Item Env:XDG_CONFIG_HOME,Env:XDG_DATA_HOME,Env:XDG_STATE_HOME,Env:XDG_CACHE_HOME,Env:XDG_RUNTIME_DIR`，再 `& C:\nvim\bin\nvim.exe`。
+
 桌面 / 任务栏快捷方式：
 
 - `Neovim 0.12.lnk`（桌面）与任务栏 `neovide.lnk` → `D:\neovim\launchers\neovidefocus.exe`（主入口，无控制台）
