@@ -169,18 +169,18 @@ D:\neovim\
 注意 data 那行：Neovim 会在 `XDG_DATA_HOME` 后面自己加 `nvim-data`，所以插件目录是
 `D:\neovim\data\nvim-data\lazy`，不是 `D:\neovim\data\lazy`。手动拷东西别放错层。
 
-## 启动耗时（2026-12-18 复测，含 GUI 前端）
+## 启动耗时（2026-12-23 复测，含 GUI 前端）
 
 **测量方法**：`nvim --headless --startuptime <log> -c "qa!"` 量"内核 + 配置完整加载"；
-GUI 侧用 `D:\neovim\archive\test\bench-gui.ps1` 量"进程启动 → 出现窗口"和"进程启动 → VimEnter"，各跑 3 轮取中位数。
+GUI 侧用 `D:\neovim\archive\test\bench-params.ps1` 量"进程启动 → 出现窗口"（tWin）和"进程启动 → VimEnter"（tReady，配置加载完毕），各跑 3 轮取中位数。
 
-| 前端 + 内核 | 窗口出现 | 配置加载完 |
+| 前端 + 内核 | 窗口出现 tWin | 配置加载完 tReady |
 |---|---|---|
-| Neovide 0.17.7 + 0.12.6 | 45 ms | **267 ms** |
-| nvim-qt + 0.12.6 | 173 ms | 347 ms |
-| nvim-qt + 0.9.0-dev | 348 ms | 1649 ms |
+| Neovide 0.17.7 + 0.12.6 | 47 ms | **282 ms** |
+| nvim-qt + 0.12.6 | 184 ms | 340 ms |
+| nvim-qt + 0.9.0-dev | 171 ms | 1609 ms |
 
-内核侧：0.12 完整加载 139–144 ms（优化前 403–410 ms），0.9 约 1290 ms，`-u NONE` 空内核 40 ms。
+内核侧 headless：0.12.6 完整加载 140.6–146.0 ms（中位 142 ms，优化前 403–410 ms）；0.9.0-dev 旧配置 headless 被 copilot 插件拖住、未走到 STARTED 行，GUI 实测 tReady 1609 ms（12-18 headless 基线约 1290 ms）；`-u NONE` 空内核 40 ms。
 
 **2026-12-18 做的三处优化**（`config/lazy.lua`、`plugins/blink.lua`、`plugins/lsp.lua`）：
 
