@@ -1,6 +1,6 @@
 @echo off
 rem ===================================================================
-rem  Neovide launcher for the D:\neovim standalone config (normal window)
+rem  Neovide launcher for the D:\neovim standalone config (normal window).
 rem  Native title bar: drag / close / maximize all handled by Windows.
 rem  --startup-message-capture: buffer startup notices until first frame
 rem  To go frameless again, append: --frame none --size 3150x1837
@@ -13,21 +13,25 @@ set "XDG_CACHE_HOME=D:\neovim\cache"
 set "XDG_RUNTIME_DIR=D:\neovim\run"
 set "PATH=D:\neovim\bin;%PATH%"
 if defined NEOVIM_BIN (set "NVIM_EXE=%NEOVIM_BIN%") else (set "NVIM_EXE=D:\neovim\bin\nvim.exe")
-rem 禁用 multigrid：修复 Neovide 下 substitute 预览的临时 split 窗整片空白（0.17.7 渲染问题）
-rem 代价：浮窗模糊背景、平滑滚动、窗口动画失效（本配置 Neovide 动画本就全关）
+rem  Disable multigrid: fixes the empty substitute preview split window in Neovide 0.17.7
+rem  Cost: blurred floating background, smooth scroll and window animations are off
+rem  (this config already disables all Neovide animations).
 set "NEOVIDE_NO_MULTIGRID=1"
 
-rem Neovide 会把窗口位置和尺寸写进 %LOCALAPPDATA%\neovide\neovide-settings.json，
-rem 下次启动照搬 —— 这正是「记住上次退出时的窗口状态」所需要的，所以不要删。
-rem 万记下的位置真的在屏幕外，由 gui-window-fix.ps1 兜底拉回（它只处理不可见
-rem 的窗口，不会把正常的窗口挪到中间）。
+rem  Neovide writes window position and size to
+rem  %LOCALAPPDATA%\neovide\neovide-settings.json and restores them next launch;
+rem  that is exactly the remembered exit state we want, so do not delete it.
+rem  If a remembered window lands off-screen, gui-window-fix.ps1 brings it back
+rem  (it only acts on invisible windows and never moves a normal window to center).
 
-rem 不再带 --startup-message-capture：它把启动消息压到第一帧，一旦有提示
-rem 就卡在 Press ENTER，必须按几次 Enter 才进得去。去掉后启动消息正常显示。
-rem 也不再带 --size：带它会让 Neovide 忽略记忆里的尺寸，每次回到固定大小。
-rem 位置和尺寸完全交给 neovide-settings.json（即上次退出时的样子）；
-rem 首次运行没有该文件时才用 Neovide 自己的默认尺寸。
+rem  --startup-message-capture is intentionally omitted: it buffers startup notices
+rem  until the first frame, so any prompt sticks at Press ENTER until Enter is hit
+rem  a few times. Without it startup messages show normally.
+rem  --size is also omitted: with it Neovide ignores the remembered size and goes
+rem  back to a fixed size every launch. Position and size are left entirely to
+rem  neovide-settings.json (the last exit state); the Neovide default size is only
+rem  used when that file does not exist yet on first run.
 start "" "D:\neovim\neovide\neovide.exe" --no-multigrid --neovim-bin "%NVIM_EXE%" %*
 
-rem 只在窗口跑到屏幕外/超出屏幕时才动手，正常情况下完全不动
+rem  Only acts when a window runs off-screen / out of bounds; leaves normal windows alone
 start "" /min powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "D:\neovim\scripts\gui-window-fix.ps1" neovide
