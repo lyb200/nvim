@@ -13,7 +13,7 @@ set "XDG_CONFIG_HOME=D:\neovim\config"
 set "XDG_DATA_HOME=D:\neovim\data"
 set "XDG_STATE_HOME=D:\neovim\state"
 set "XDG_CACHE_HOME=D:\neovim\cache"
-set "NVIM_EXE=D:\neovim\bin\nvim.exe"
+if defined NEOVIM_BIN (set "NVIM_EXE=%NEOVIM_BIN%") else (set "NVIM_EXE=D:\neovim\bin\nvim.exe")
 set "GEOMARG="
 
 rem 输法脚本检查 + 窗口越界补救，都在 launch-helper.vbs 里，无窗口

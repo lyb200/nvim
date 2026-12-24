@@ -48,6 +48,14 @@ if not ok_list then
   vim.notify("markdown-list.setup 失败：" .. tostring(err_list), vim.log.levels.WARN)
 end
 
+-- 颜色宏 \color{COLOR}{TEXT} 就地高亮：独立 extmark 实现，不依赖 render-markdown
+local ok_color, err_color = pcall(function()
+  require("config.markdown-color").setup()
+end)
+if not ok_color then
+  vim.notify("markdown-color.setup 失败：" .. tostring(err_color), vim.log.levels.WARN)
+end
+
 -- =====================================================================
 --  启动参数留痕 + 退出前强制写 shada
 -- =====================================================================

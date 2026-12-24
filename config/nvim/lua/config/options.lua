@@ -98,10 +98,12 @@ local options = {
   updatetime = 300,
   synmaxcol = 240,
   ttimeoutlen = 50,
-  -- lazyredraw 必须关：它让映射执行期间不重绘，而 \s 这类"一次灌入好几个字符"
-  -- 的映射执行完以后，nvim-qt 往往收不到那次 flush，命令行会一直空着，
-  -- 直到你再按一个键才把内容画出来（例如按 j 才看到 :%s/\vj/g）。
-  lazyredraw = false,
+  -- lazyredraw 开启：仅在宏/寄存器/尚未键入的命令执行期推迟重绘，进入交互等待
+  -- 输入即恢复。早先「按 \s 命令行空白、再按一键才出」的真凶是映射 <silent>，
+  -- 不是本选项；\s 等预填充映射已用 silent=false（keymaps.lua:17），which-key 预填
+  -- 条目同样自动 silent=false（whichkey_spec.lua:425），故开 lazyredraw 不影响命令行
+  -- 即时刷新。注意：它压不到 substitute 逐键的交互式重绘，对大文件前端光栅化卡顿提速有限。
+  lazyredraw = true,
   grepprg = "rg --vimgrep --follow",
 
   -------------------------------------------------------------------

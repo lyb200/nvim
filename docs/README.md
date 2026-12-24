@@ -1,4 +1,4 @@
-# D:\neovim —— Neovim 0.12 独立配置
+# D:\neovim —— Neovim 0.13 独立配置
 
 与 C 盘旧配置（`C:\Users\Sameul\AppData\Local\nvim`，Neovim 0.9-dev）**完全隔离**，
 两套可以同时存在、互不影响。旧的没动过，随时可以回退。
@@ -150,9 +150,12 @@ D:\neovim\
 ├── fonts\AgaveNFMono-Regular.ttf  规范化 agave 字体源文件（进 git）
 ├── local\vim-deus\         复用的 deus 配色插件（本地目录，不在 lazy；运行文件进 git，截图剔除）
 │
-├── bin\nvim.exe            Neovim 0.12.6 内核 + 工具 dll（二进制，git 忽略）
+├── bin\nvim.exe            Neovim 0.13.0 内核 + 工具 dll（活动目录，git 忽略）
 ├── neovide\neovide.exe     Neovide 0.17.7 图形前端 26 MB（二进制，git 忽略）
-├── share\  lib\            官方 runtime 与 treesitter 解析器 dll（git 忽略）
+├── share\  lib\            官方 runtime 与 treesitter 解析器 dll（活动目录，git 忽略）
+├── dist\                   内核版本归档（本地留档，git 忽略；见「内核版本切换」）
+│   ├── 0.13.0\{bin,share,lib}   当前活动版本快照
+│   └── 0.12.6\{bin,share,lib}  上一版本备份（含其自带 parser dll）
 ├── data\nvim-data\         ★ 插件、LSP 服务端、解析器（运行时，git 忽略；lazy 自动装）
 │   ├── lazy\               lazy.nvim 管理的插件
 │   ├── lsp_servers\        9 个语言服务器（351 MB）
@@ -242,7 +245,7 @@ GUI 侧用 `D:\neovim\archive\test\bench-params.ps1` 量"进程启动 → 出现
 | vim-session | persisted.nvim（`<leader>qs` 保存、`<leader>ql` 载入） |
 | sniprun | `config/runner.lua`（`<leader>rs` 运行选区、`<leader>rS` 运行文件） |
 | null-ls | conform.nvim（`<leader>lf` 格式化，`markdown` 保存时不自动格式化） |
-| 浏览器 Markdown 预览 | 两套都留着：`<leader>mp` 浏览器、`<leader>mv` markview 就地渲染 |
+| 浏览器 Markdown 预览 | `<leader>mp` 浏览器预览；就地渲染（render-markdown.nvim）2026-12-24 已停用，颜色宏 `\color{COLOR}{TEXT}` 仍由独立模块上色 |
 | harpoon / open-url | 未迁移（这两个没在用） |
 | nvim-qt（旧 GUI） | Neovide 0.17.7，普通窗口（原生标题栏） |
 | 配色 `deus` | 仍是 `deus`，直接复用旧环境的 `vim-deus` 插件目录 |
@@ -272,7 +275,7 @@ treesitter 装完要重启一下。
 | 诊断面板 | `<leader>ld`（Trouble） |
 | 符号大纲 | `<leader>lo`（Outline） |
 | 全文搜索 | `<leader>ft` |
-| 就地渲染 markdown | `<leader>mv` |
+| 就地渲染 markdown | render-markdown 已停用（2026-12-24）；仅颜色宏 `\color{COLOR}{TEXT}` 由独立 extmark 模块上色 |
 | 浏览器预览 | `<leader>mp` |
 | 按 `,` 看 markdown 片段 | 插入模式按 `,` 停一下，会弹提示（标题、表格、颜色、居中图片等） |
 
@@ -292,6 +295,29 @@ D:\neovim\bin\nvim.exe --headless --startuptime %TEMP%\st.txt -c "qa!"
 
 排查顺序：先看 `launchers\nvim.cmd` 里四个 XDG 变量对不对，再看 `data\nvim-data\lazy` 里插件在不在，
 最后看 `:Lazy` 里有没有 build 失败（telescope-fzf-native 需要 cmake，已装）。
+
+## 内核版本切换
+
+**目录布局**：活动目录固定 `bin\`、`share\`、`lib\`；每个历史版本归档在 `dist\<版本>\{bin,share,lib}`，二进制不进 git。
+
+**切换脚本**：`scripts\switch-nvim-version.ps1 <版本号>`
+
+```powershell
+# 先关闭所有 nvim-qt / Neovide / nvim 实例，再执行：
+pwsh -File D:\neovim\scripts\switch-nvim-version.ps1 0.12.6
+```
+
+脚本流程：① 探测当前活动版本，先把活动目录归档到 `dist\<当前版本>`（若该版本目录尚缺，避免切走后无法回退）；② 把目标版本的 `bin\`、`share\` 镜像到活动目录；③ `lib\` 仅在目标版本带 lib 时镜像（见下条 ABI 注意）；④ `--version` 校验版本号。
+
+**内核路径收口（解耦）**：所有启动器（`nvim.cmd`、`nvim-qt.cmd`、`nvim-qt.vbs`、`neovide.cmd`、两个 focus ps1）与 `config/runner.lua` 一律先读环境变量 `NEOVIM_BIN`，缺省才回落 `D:\neovim\bin\nvim.exe`；脚本内其余路径由 `D:\neovim` 根目录推导。换内核二进制时活动目录位置不变，启动器无需改路径。
+
+**ABI 绑定与升级后复核（重要）**
+
+- `lib\nvim\parser\*.dll`（treesitter 解析器）、blink.cmp 的 Rust 预编译库等二进制随内核 ABI 编译，**大版本换内核后必须重编译/重装**，不能跨版本直接复用。
+- `dist\0.12.6` 归档含其自带 `lib\` parser dll，回滚到 0.12.6 可直接复用；切换脚本在目标归档**缺** lib 时才告警、不镜像删除活动 lib（防未来归档漏 lib）。
+- 活动 0.13 内核的 `lib\` 已对齐 0.13 官方包（含 `diff.dll`）；历史上 0.12.6 自带 parser 在 0.13 切换时曾漏更新，现已纠正。
+- 大版本升级后，需对照新 runtime 复核整体替换的查询文件 `config\nvim\queries\markdown_inline\highlights.scm`（它不会自动跟新）；详情见 `STATUS.md` 第 19 条。
+- 升级内核前先备份当前活动 `bin\share\lib`，或直接跑切换脚本让它自动归档；升级后先跑 `scripts\config-check.ps1` 回归，再在真实使用中观察补全、TS 高亮、中文输入上屏与 `:messages` 红字告警。
 
 ## 回退
 
@@ -368,7 +394,7 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 
 **新系统还原步骤**
 1. 克隆仓库到 `D:\neovim`（路径需与启动器脚本内硬编码一致；换盘符需同步改 `launchers\` / `scripts\` 里的路径）。
-2. 下载 Neovim 0.12.6 内核解压到 `bin\`，Neovide 0.17.7 放到 `neovide\`，官方 runtime 放 `share\`；treesitter 解析器可由 nvim 重新编译到 `lib\`。
+2. 下载 Neovim 0.13.0 内核解压到 `bin\`，Neovide 0.17.7 放到 `neovide\`，官方 runtime 放 `share\`；treesitter 解析器可由 nvim 重新编译到 `lib\`。
 3. 从 `build\` 源码重编译两个聚焦桩 exe 到 `launchers\`（桩 exe 不进仓库；用 .NET Framework 的 csc）：
    ```
    C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /nologo /out:launchers\neovidefocus.exe build\neovidefocus.cs

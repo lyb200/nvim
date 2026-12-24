@@ -6,8 +6,11 @@
 
 local M = {}
 
+-- 内核路径优先读持久用户变量 NEOVIM_BIN（换内核位置只改这一处环境变量），缺省回落到部署默认。
+local nvim_exe = (vim.env.NEOVIM_BIN or "D:/neovim/bin/nvim.exe"):gsub("\\", "/")
+
 local exe = {
-  nvim = "D:/neovim/bin/nvim.exe",
+  nvim = nvim_exe,
   python = "C:/Users/Sameul/tools/python312/python.exe",
   node = "C:/Users/Sameul/tools/nodejs-lts/node.exe",
 }

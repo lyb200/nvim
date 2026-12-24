@@ -1,41 +1,22 @@
-local render = require("config.markdown-render")
-
 return {
   ---------------------------------------------------------------------
-  -- 就地渲染：render-markdown.nvim
-  -- 之前试过 markview.nvim，因为它在 Normal 模式挂 CursorMoved/CursorHold、
-  -- 大文件下每次移动光标都要扫一遍缓冲区，拖慢了跟手性，所以移除了（见下）。
-  -- 这个是同类功能，但机制不一样：
-  --   · 只解析视口范围，不做全缓冲区扫描；
-  --   · debounce 100ms，滚动/输入停下之后才更新标记；
-  --   · anti-conceal，光标所在行始终显示原文，不用退出渲染也能直接改。
-  -- 如果还是觉得光标发钝：把 enabled 改成 false，改完用 :RenderMarkdown enable
-  -- 手动开，用完 :RenderMarkdown disable 关。
+  -- 就地渲染：render-markdown.nvim —— 2026-12-24 已停用（不加载）
+  -- 原因：大文件 substitute 逐键重绘时，视口内数十个 extmark 的每帧绘制
+  -- 实测相关较大（现场 A/B：:RenderMarkdown disable 后改善明显）。
+  -- 颜色宏 \color{COLOR}{TEXT} 就地上色已改由 config/markdown-color.lua 的
+  -- 独立 extmark 模块负责，不再挂在本插件上。
+  -- 回滚：恢复下面 spec（去掉 enabled=false），并把 markdown-color 作为
+  -- custom_handlers 挂回，样式表见 config/markdown-render.lua；
+  -- 原状备份 markdown.lua.bak-1224。
   ---------------------------------------------------------------------
   {
     "MeanderingProgrammer/render-markdown.nvim",
+    enabled = false,
     ft = { "markdown" },
     dependencies = {
       "nvim-treesitter/nvim-treesitter",
       "nvim-tree/nvim-web-devicons",
     },
-    -- heading / code / quote 样式来自 render.opts（见 config/markdown-render.lua）；
-    -- 这里只覆盖运行行为与表格、颜色宏挂载。
-    opts = vim.tbl_deep_extend("force", render.opts, {
-      enabled = true,
-      -- ready 状态下渲染，插入模式保持原始文本，避免边写边跳
-      render_modes = { "n", "c", "t" },
-      debounce = 100,
-      -- 超过 10MB 整个不挂（经方那个 1.8MB 的文件在范围内）
-      max_file_size = 10.0,
-      -- 表体每个数据行之间也画横线（默认 false，只留竖线 + 表头/外框线）
-      pipe_table = { grid = true },
-      -- 叠加 $\color{COLOR}{TEXT}$ 颜色宏的就地渲染：隐藏外壳、内部按色上色。
-      -- extends=true，不影响上面内置的标题/表格/代码等渲染。
-      custom_handlers = {
-        markdown = require("config.markdown-color"),
-      },
-    }),
   },
 
   ---------------------------------------------------------------------

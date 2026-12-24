@@ -1,19 +1,27 @@
--- 源码里的 LaTeX 颜色宏：$\color{COLOR}{TEXT}$
+-- =====================================================================
+-- 颜色宏就地高亮（独立实现，不依赖 render-markdown.nvim）
 --
+-- 源码里的 LaTeX 颜色宏：$\color{COLOR}{TEXT}$
 -- 浏览器预览（KaTeX）会把外壳 $、\color{COLOR}、花括号全部去掉，只把 TEXT
--- 按颜色显示。本模块在 Neovim 就地渲染里**保留外壳**，只给内部 TEXT 上对应
--- 颜色高亮；外壳不再随光标切换显隐。由 render-markdown.nvim 的
--- custom_handlers 挂载到 markdown 语言，extends=true，不影响插件内置的
--- 标题/表格/代码等渲染。
+-- 按颜色显示。本模块在 Neovim 就地渲染里**保留外壳**，只给内部 TEXT 上
+-- 对应颜色高亮；外壳不做 conceal。
+--
+-- 2026-12-24：原先是挂在 render-markdown.nvim 的 custom_handlers 上，随该
+-- 插件停用，改为这里的独立 extmark 实现：自己扫视口行、自己上高亮，不再
+-- require render-markdown 的任何 context / handler 框架。
+--
+-- 触发：BufEnter / WinScrolled / CursorMoved / TextChanged(I) / InsertLeave，
+-- 防抖 120ms；只扫当前视口行，不做全缓冲扫描；仅 markdown 生效。
 --
 -- 颜色名与 whichkey_spec.lua 的 C<字母> 映射一一对应，共 16 种：
--- aqua / blue / black / fuchsia / green / gray / lime / maroon / navy / olive /
--- purple / red / silver / teal / white / yellow。
--- 取值为深底可读的折中色，集中在下面 HLS 表里，要调色只改这里。
+-- aqua / blue / black / fuchsia / green / gray / lime / maroon / navy /
+-- olive / purple / red / silver / teal / white / yellow。
+-- 高亮组名沿用原 RenderMarkdownColor* 前缀（只是组名，不依赖该插件）。
+-- =====================================================================
 
 local M = {}
 
---- 颜色名 -> 高亮组名（与 whichkey_spec.lua 的 16 条 C<字母> 映射一一对应）
+--- 颜色名 -> 高亮组名
 local COLORS = {
   aqua = "RenderMarkdownColorAqua",
   blue = "RenderMarkdownColorBlue",
@@ -57,50 +65,30 @@ local HLS = {
 -- 捕获 1=颜色名，捕获 2=内部文本；文本内不含右花括号
 local PAT = [[%$\color{([a-z]+)}{([^}]*)}%$]]
 
+local ns = vim.api.nvim_create_namespace("markdown_color_macro")
+
 local function set_hl()
   for name, fg in pairs(HLS) do
     pcall(vim.api.nvim_set_hl, 0, name, { fg = fg })
   end
 end
 
-set_hl()
--- 切主题后重设一次（与 colors.lua 的做法一致）
-vim.api.nvim_create_autocmd("ColorScheme", {
-  group = vim.api.nvim_create_augroup("MarkdownColorHl", { clear = true }),
-  callback = set_hl,
-})
+--- 给 buf 视口内的颜色宏内部文本上高亮
+local function highlight(buf)
+  buf = buf or 0
+  if not vim.api.nvim_buf_is_valid(buf) then return end
+  local ft = vim.bo[buf].filetype
+  if ft ~= "markdown" and ft ~= "markdown.pandoc" then return end
 
---- 取视口覆盖的行范围（0-based，闭区间）；拿不到 context 时回退全 buffer
----@param buf integer
----@return integer row_min, integer row_max
-local function view_rows(buf)
-  local ok, context = pcall(require, "render-markdown.request.context")
-  if ok and context and context.get then
-    local ok2, c = pcall(context.get, buf)
-    if ok2 and c and c.view and c.view.ranges and #c.view.ranges > 0 then
-      local min, max = math.huge, -1
-      for _, r in ipairs(c.view.ranges) do
-        min = math.min(min, r[1])
-        max = math.max(max, r[2])
-      end
-      return min, max
-    end
-  end
-  return 0, vim.api.nvim_buf_line_count(buf) - 1
-end
+  vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
 
--- 保留插件内置 markdown 渲染，本 handler 只叠加颜色宏处理
-M.extends = true
+  local win = vim.fn.bufwinid(buf)
+  if win == -1 then win = vim.api.nvim_get_current_win() end
+  local top = vim.fn.line("w0", win)
+  local bot = vim.fn.line("w$", win)
 
----@param ctx render.md.handler.Context
----@return render.md.Mark[]
-function M.parse(ctx)
-  local marks = {}
-  local buf = ctx.buf
-  local row_min, row_max = view_rows(buf)
-
-  for row = row_min, row_max do
-    local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
+  for row = top, bot do
+    local line = vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1]
     if line and line:find("\\color") then
       local init = 1
       while true do
@@ -109,18 +97,14 @@ function M.parse(ctx)
         if not s then break end
 
         local hl = COLORS[color]
-        if hl and text then
+        if hl and text and #text > 0 then
           -- plain 查找内部文本在本行的起止列（1-based）
           local ts, te = line:find(text, s, true)
           if ts and te then
-            -- 外壳 $\color{COLOR}{ ... }$ 始终保留显示，不做 conceal 隐藏；
-            -- 只给内部 TEXT 上对应颜色高亮。（曾隐藏外壳，实测折行占位与
-            -- 显示文字脱节，离开光标后观感露空，故改为外壳全显、仅上色。）
-            marks[#marks + 1] = {
-              start_row = row,
-              start_col = ts - 1,
-              opts = { end_col = te, hl_group = hl },
-            }
+            vim.api.nvim_buf_set_extmark(buf, ns, row - 1, ts - 1, {
+              end_col = te,
+              hl_group = hl,
+            })
           end
         end
 
@@ -128,8 +112,37 @@ function M.parse(ctx)
       end
     end
   end
+end
 
-  return marks
+local timers = {}
+
+local function schedule(buf)
+  local old = timers[buf]
+  if old then pcall(function() old:close() end) end
+  timers[buf] = vim.defer_fn(function()
+    timers[buf] = nil
+    pcall(highlight, buf)
+  end, 120)
+end
+
+function M.setup()
+  set_hl()
+  vim.api.nvim_create_autocmd("ColorScheme", {
+    group = vim.api.nvim_create_augroup("MarkdownColorHl", { clear = true }),
+    callback = set_hl,
+  })
+
+  local group = vim.api.nvim_create_augroup("MarkdownColorMacro", { clear = true })
+  vim.api.nvim_create_autocmd(
+    { "BufEnter", "WinScrolled", "CursorMoved", "TextChanged", "TextChangedI", "InsertLeave" },
+    {
+      group = group,
+      pattern = { "*.md", "*.markdown" },
+      callback = function(args)
+        schedule(args.buf)
+      end,
+    }
+  )
 end
 
 return M

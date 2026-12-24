@@ -44,15 +44,17 @@ if ($p) {
 # ---- nothing running: start it, mirroring nvim-qt.cmd ----
 Write-Log "no window, launching"
 
-$env:XDG_CONFIG_HOME = "D:\neovim\config"
-$env:XDG_DATA_HOME   = "D:\neovim\data"
-$env:XDG_STATE_HOME  = "D:\neovim\state"
-$env:XDG_CACHE_HOME  = "D:\neovim\cache"
-$env:PATH = "D:\neovim\bin;C:\nvim\bin;$env:PATH"
+$root = "D:\neovim"
+$env:XDG_CONFIG_HOME = "$root\config"
+$env:XDG_DATA_HOME   = "$root\data"
+$env:XDG_STATE_HOME  = "$root\state"
+$env:XDG_CACHE_HOME  = "$root\cache"
+$env:PATH = "$root\bin;C:\nvim\bin;$env:PATH"
 
 $qtexe = "C:\nvim\bin\nvim-qt.exe"
-$nvimexe = "D:\neovim\bin\nvim.exe"
-if (Test-Path "D:\neovim\nvim-qt\nvim-qt.exe") { $qtexe = "D:\neovim\nvim-qt\nvim-qt.exe" }
+$nvimexe = $env:NEOVIM_BIN
+if (-not $nvimexe -or -not (Test-Path $nvimexe)) { $nvimexe = "$root\bin\nvim.exe" }
+if (Test-Path "$root\nvim-qt\nvim-qt.exe") { $qtexe = "$root\nvim-qt\nvim-qt.exe" }
 
 $args = @("--nvim", $nvimexe)
 # Only when nvim-qt has no remembered geometry yet (first ever run).
@@ -61,12 +63,12 @@ if ($LASTEXITCODE -ne 0) { $args += @("--qwindowgeometry", "960x1080") }
 
 # 开编辑器前检查一次输入法脚本（不在就静默拉起）。只在启动这一刻跑，不驻留。
 # 放在启动之前，保证窗口一出现脚本就已经在监听。
-if (Test-Path "D:\neovim\scripts\ime-check.vbs") {
-    Start-Process -FilePath "wscript.exe" -ArgumentList "//nologo", "//B", "D:\neovim\scripts\ime-check.vbs" -WindowStyle Hidden -Wait
+if (Test-Path "$root\scripts\ime-check.vbs") {
+    Start-Process -FilePath "wscript.exe" -ArgumentList "//nologo", "//B", "$root\scripts\ime-check.vbs" -WindowStyle Hidden -Wait
 }
 
-Start-Process -FilePath $qtexe -ArgumentList $args -WorkingDirectory "D:\neovim"
+Start-Process -FilePath $qtexe -ArgumentList $args -WorkingDirectory $root
 Start-Process -FilePath "powershell.exe" `
-    -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File","D:\neovim\scripts\gui-window-fix.ps1","nvim-qt" `
+    -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File","$root\scripts\gui-window-fix.ps1","nvim-qt" `
     -WindowStyle Hidden
 Write-Log "launched $qtexe"

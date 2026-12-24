@@ -42,24 +42,31 @@ if ($p) {
 # ---- nothing running: start neovide, mirroring neovide.cmd ----
 Write-Log "no window, launching"
 
-$env:XDG_CONFIG_HOME = "D:\neovim\config"
-$env:XDG_DATA_HOME   = "D:\neovim\data"
-$env:XDG_STATE_HOME  = "D:\neovim\state"
-$env:XDG_CACHE_HOME  = "D:\neovim\cache"
-$env:XDG_RUNTIME_DIR = "D:\neovim\run"
-$env:PATH = "D:\neovim\bin;$env:PATH"
+$root = "D:\neovim"
+$env:XDG_CONFIG_HOME = "$root\config"
+$env:XDG_DATA_HOME   = "$root\data"
+$env:XDG_STATE_HOME  = "$root\state"
+$env:XDG_CACHE_HOME  = "$root\cache"
+$env:XDG_RUNTIME_DIR = "$root\run"
+$env:PATH = "$root\bin;$env:PATH"
+# 禁用 multigrid：修复 substitute 预览临时 split 窗空白（与 neovide.cmd 保持一致）
+$env:NEOVIDE_NO_MULTIGRID = "1"
+
+# 内核路径优先读持久用户变量 NEOVIM_BIN，缺省回落部署默认。
+$nvimexe = $env:NEOVIM_BIN
+if (-not $nvimexe -or -not (Test-Path $nvimexe)) { $nvimexe = "$root\bin\nvim.exe" }
 
 # 开编辑器前检查一次输入法脚本（不在就静默拉起），只在启动这一刻跑，不驻留。
-if (Test-Path "D:\neovim\scripts\ime-check.vbs") {
-    Start-Process -FilePath "wscript.exe" -ArgumentList "//nologo", "//B", "D:\neovim\scripts\ime-check.vbs" -WindowStyle Hidden -Wait
+if (Test-Path "$root\scripts\ime-check.vbs") {
+    Start-Process -FilePath "wscript.exe" -ArgumentList "//nologo", "//B", "$root\scripts\ime-check.vbs" -WindowStyle Hidden -Wait
 }
 
-Start-Process -FilePath "D:\neovim\neovide\neovide.exe" `
-    -ArgumentList "--neovim-bin", "D:\neovim\bin\nvim.exe" `
-    -WorkingDirectory "D:\neovim\run"
+Start-Process -FilePath "$root\neovide\neovide.exe" `
+    -ArgumentList "--no-multigrid", "--neovim-bin", $nvimexe `
+    -WorkingDirectory "$root\run"
 
 # 窗口若跑到屏幕外由后台补救（正常情况自己就退出）。
 Start-Process -FilePath "powershell.exe" `
-    -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "D:\neovim\scripts\gui-window-fix.ps1", "neovide" `
+    -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$root\scripts\gui-window-fix.ps1", "neovide" `
     -WindowStyle Hidden
 Write-Log "launched neovide.exe"
