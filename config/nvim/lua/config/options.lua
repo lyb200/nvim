@@ -51,7 +51,8 @@ local options = {
   colorcolumn = "120",
   splitbelow = true,
   splitright = true,
-  -- 小文件默认忽略大小写；>1MB 的大文件由 autocmds.lua 的 SearchCase 自动关掉 IC 提速。
+  -- 全局忽略大小写（smartcase：全小写忽略大小写、含大写则大小写敏感）。
+  -- 原 ≥1MB 大文件自动关 IC 的分级已停用（2026-12-25），见 autocmds.lua SearchCase 块注释。
   -- IC 开启会让全缓冲正则扫描慢 5–6 倍（见工作记录 18:50 条）。
   ignorecase = true,
   smartcase = true,
