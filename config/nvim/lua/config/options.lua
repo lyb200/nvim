@@ -51,6 +51,8 @@ local options = {
   colorcolumn = "120",
   splitbelow = true,
   splitright = true,
+  -- 小文件默认忽略大小写；>1MB 的大文件由 autocmds.lua 的 SearchCase 自动关掉 IC 提速。
+  -- IC 开启会让全缓冲正则扫描慢 5–6 倍（见工作记录 18:50 条）。
   ignorecase = true,
   smartcase = true,
   hlsearch = true,

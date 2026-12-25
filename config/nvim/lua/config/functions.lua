@@ -45,6 +45,18 @@ function M.toggle_option(option)
   vim.notify(option .. " set to " .. tostring(value))
 end
 
+-- 切换「忽略大小写」搜索。开 IC 时连带 smartcase（全小写忽略大小写、含大写则大小写敏感）；
+-- 关 IC 后 smartcase 无意义，一并关掉。大文件高频词替换预览慢的根因是 IC 开启（见工作记录 18:50 条）。
+function M.toggle_ignorecase()
+  local ic = not vim.o.ignorecase
+  vim.o.ignorecase = ic
+  vim.o.smartcase = ic
+  vim.notify(
+    ic and "忽略大小写：开（smartcase）" or "忽略大小写：关（大小写敏感）",
+    vim.log.levels.INFO
+  )
+end
+
 function M.toggle_tabline()
   local value = vim.api.nvim_get_option_value("showtabline", {})
   value = (value == 2) and 0 or 2

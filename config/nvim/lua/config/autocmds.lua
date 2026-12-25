@@ -100,6 +100,30 @@ autocmd("BufWinEnter", {
 })
 
 -- =====================================================================
+-- 搜索大小写分级：以 1MB 为界。小文件忽略大小写（默认习惯）；大文件关掉 IC，
+-- 全缓冲正则扫描回到 ~6ms（开 IC 慢 5–6 倍，见工作记录 18:50 条）。
+-- ignorecase / smartcase 是 global 选项（不能 buffer-local），故按进入的 buffer
+-- 大小在 BufEnter / BufReadPost 时切全局值；大小结果缓存到 buffer 变量避免重复 stat。
+-- =====================================================================
+local IC_BIG_SIZE = 1 * 1024 * 1024
+augroup("SearchCase", { clear = true })
+autocmd({ "BufEnter", "BufReadPost" }, {
+  group = "SearchCase",
+  callback = function(args)
+    local buf = args.buf
+    local big = vim.b[buf].ic_big
+    if big == nil then
+      local name = vim.api.nvim_buf_get_name(buf)
+      local ok, stats = pcall(vim.uv.fs_stat, name)
+      big = (name ~= "" and ok and stats and stats.size >= IC_BIG_SIZE) or false
+      vim.b[buf].ic_big = big
+    end
+    vim.o.ignorecase = not big
+    vim.o.smartcase = not big
+  end,
+})
+
+-- =====================================================================
 -- 复制时高亮
 -- =====================================================================
 augroup("YankHighlight", { clear = true })

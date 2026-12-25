@@ -28,6 +28,7 @@ local act_n = {
   { "<leader>a", "<cmd>Alpha<cr>", "Alpha" },
   { "<leader>e", "<cmd>NvimTreeToggle<cr>", "Explorer" },
   { "<leader>h", "<cmd>nohlsearch<cr>", "No hlsearch" },
+  { "<leader>i", "<cmd>lua require('config.functions').toggle_ignorecase()<cr>", "Ignore case" },
   { "<leader>o", "<cmd>TrimSpace<cr>", "Trim space" },
   { "<leader>/", '<cmd>lua require("Comment.api").toggle_current_linewise()<cr>', "Comment" },
   -- 关闭 buffer 走 sc（config/keymaps.lua 里已有），<leader>c 让给 \c 速查表，

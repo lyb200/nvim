@@ -176,6 +176,7 @@ keymap("n", "<Space><CR>", "<cmd>NeoZoomToggle<CR>", { noremap = true, silent = 
 keymap("n", "<space>a", "<cmd>Alpha<cr>", opts)
 keymap("n", "<space>e", "<cmd>NvimTreeToggle<cr>", opts)
 keymap("n", "<space>h", "<cmd>nohlsearch<CR>", opts)
+keymap("n", "<space>i", "<cmd>lua require('config.functions').toggle_ignorecase()<cr>", { noremap = true, silent = true, desc = "Toggle ignorecase" })
 
 -- 可视模式下 * / # 搜索选中文本
 vim.cmd([[
