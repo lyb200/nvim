@@ -7,9 +7,12 @@
 -- 链到 Special（deusOrange #fe8019），markdown 里代码块、引用、列表符号
 -- 整片发橙。旧版走 Vim 正则语法，实测映射是：
 --
---   标题 H1/H2 -> deusGreenBold  #98C379 粗
---   标题 H3/H4 -> deusYellowBold #fabd2f 粗
---   标题 H5/H6 -> deusYellow     #fabd2f
+--   标题 H1   -> 青   #7dcfff 粗
+--   标题 H2   -> 浅橙 #ff9e64 粗
+--   标题 H3   -> 蜜黄 #fabd2f 粗
+--   标题 H4   -> 深橙 #fe8019 粗
+--   标题 H5   -> 暗金黄 #bd8a4d 粗
+--   标题 H6   -> 紫   #bb9af7 粗
 --   标题井号   -> deusOrange     #fe8019
 --   代码/行内码-> deusAqua       #8ec07c
 --   引用块     -> deusGray       #928374
@@ -31,25 +34,46 @@ local palette = {
   gray   = "#928374",
   purple = "#C678DD",
   orange = "#fe8019",
+  -- Tokyo Night 标题六层彩虹色（仅用于 @markup.heading.1..6），t_ 前缀避免牵连上面被代码/列表引用的键
+  t_red    = "#f7768e",
+  t_orange = "#ff9e64",
+  t_yellow = "#e0af68",
+  t_yellow_dim = "#bd8a4d",
+  t_green  = "#9ece6a",
+  t_blue   = "#7aa2f7",
+  t_honey  = "#fabd2f",
+  t_cyan   = "#7dcfff",
+  t_purple = "#bb9af7",
   -- 标题底色块已移到 config/markdown-render.lua，不在此定义。
 }
 
 -- 组名 -> 高亮属性
 local overrides = {
-  -- 标题分级
-  ["@markup.heading"]   = { fg = palette.green, bold = true },
-  ["@markup.heading.1"] = { fg = palette.green, bold = true },
-  ["@markup.heading.2"] = { fg = palette.green, bold = true },
-  ["@markup.heading.3"] = { fg = palette.yellow, bold = true },
-  ["@markup.heading.4"] = { fg = palette.yellow, bold = true },
-  ["@markup.heading.5"] = { fg = palette.yellow },
-  ["@markup.heading.6"] = { fg = palette.yellow },
+  -- 标题分级（Tokyo Night 六层彩虹，全粗）
+  ["@markup.heading"]    = { fg = palette.t_red, bold = true },
+  ["@markup.heading.1"]  = { fg = palette.t_cyan, bold = true },
+  ["@markup.heading.2"]  = { fg = palette.t_orange, bold = true },
+  ["@markup.heading.3"]  = { fg = palette.t_honey, bold = true },
+  ["@markup.heading.4"] = { fg = palette.orange, bold = true },
+  ["@markup.heading.5"] = { fg = palette.t_yellow_dim, bold = true },
+  ["@markup.heading.6"] = { fg = palette.t_purple, bold = true },
+  -- regex 语法兜底组（TS 未挂载时生效），与上面六层同色
+  ["markdownH1"] = { fg = palette.t_cyan, bold = true },
+  ["markdownH2"] = { fg = palette.t_orange, bold = true },
+  ["markdownH3"] = { fg = palette.t_honey, bold = true },
+  ["markdownH4"] = { fg = palette.orange, bold = true },
+  ["markdownH5"] = { fg = palette.t_yellow_dim, bold = true },
+  ["markdownH6"] = { fg = palette.t_purple, bold = true },
 
   -- 代码：块、行内、围栏
   ["@markup.raw"]           = { fg = palette.aqua },
   ["@markup.raw.block"]     = { fg = palette.aqua },
   ["@markup.raw.inline"]    = { fg = palette.aqua },
   ["@markup.raw.delimiter"] = { fg = palette.aqua },
+  -- regex 兜底：代码块/行内码/围栏符（大文件 lite 态 TS 未挂载时生效）
+  ["markdownCodeBlock"]     = { fg = palette.aqua },
+  ["markdownCode"]          = { fg = palette.aqua },
+  ["markdownCodeDelimiter"] = { fg = palette.aqua },
 
   -- 引用、列表、链接
   ["@markup.quote"]        = { fg = palette.gray },
@@ -58,9 +82,17 @@ local overrides = {
   ["@markup.link"]         = { fg = palette.gray },
   ["@markup.link.label"]   = { fg = palette.gray },
   ["@markup.link.url"]     = { fg = palette.purple },
+  -- regex 兜底：引用块、无序/有序列表标记、链接文字/链接/URL
+  ["markdownBlockquote"]     = { fg = palette.gray },
+  ["markdownListMarker"]     = { fg = palette.purple },
+  ["markdownOrderedListMarker"] = { fg = palette.gray },
+  ["markdownLinkText"]       = { fg = palette.gray },
+  ["markdownLink"]           = { fg = palette.gray },
+  ["markdownUrl"]           = { fg = palette.purple },
 
   -- 行内 HTML / 转义等零散组，跟旧版 markdownEscape 一致
   ["@markup.escape"]       = { fg = palette.orange },
+  ["markdownEscape"]       = { fg = palette.orange },
 
   -- NonText：行末双宽字溢出兜底的 `>` / `<`、窗口末行截断标记 `@` 都走此组
   -- （deus 原值链 deusGreen #98C379）。这些符号是内核内置、无法关闭；fg 直接取
