@@ -25,6 +25,7 @@ require("config.colors")   -- deus 之上的色温/亮度微调，必须在 lazy
 require("config.lazy")
 require("config.keymaps")
 require("config.autocmds")
+require("config.warmup").setup()   -- 空闲期后台预载命令行补全引擎
 require("config.cnpairs")   -- 中文标点配对/退格：独立于 nvim-autopairs，启动即注册
 
 -- 键位总表：映射在 init 阶段建好，提示在 which-key 加载后注册
