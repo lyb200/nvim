@@ -22,6 +22,13 @@ vim.g.maplocalleader = " "
 
 require("config.options")
 require("config.colors")   -- deus 之上的色温/亮度微调，必须在 lazy 加载配色后仍然生效
+-- markdown 标题井号单独成组（对齐旧版单色）；必须在首个 markdown buffer 之前注入
+local ok_hd, err_hd = pcall(function()
+  require("config.markdown-heading").setup()
+end)
+if not ok_hd then
+  vim.notify("markdown-heading.setup 失败：" .. tostring(err_hd), vim.log.levels.WARN)
+end
 require("config.lazy")
 require("config.keymaps")
 require("config.autocmds")

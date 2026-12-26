@@ -65,6 +65,12 @@ local overrides = {
   ["markdownH5"] = { fg = palette.t_yellow_dim, bold = true },
   ["markdownH6"] = { fg = palette.t_purple, bold = true },
 
+  -- 标题井号（# 到 ######）：旧版是 markdownHnDelimiter -> markdownHeadingDelimiter，
+  -- 统一 deusOrange 单色、不加粗。新版由 after/queries/markdown/highlights.scm 把井号
+  -- 单独捕获成 @markup.heading.marker，这里给它上旧版的单色（2026-12-26 对齐旧版）
+  ["@markup.heading.marker"] = { fg = palette.orange },
+  ["markdownHeadingDelimiter"] = { fg = palette.orange },
+
   -- 代码：块、行内、围栏
   ["@markup.raw"]           = { fg = palette.aqua },
   ["@markup.raw.block"]     = { fg = palette.aqua },
