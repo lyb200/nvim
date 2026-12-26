@@ -136,13 +136,16 @@ return {
       -- 缩进宽度：旧版这里是 "spaces: N"（取 shiftwidth），用来顶替新版的
       -- encoding(utf-8) 和 fileformat(windows 图标)——那两个对这本笔记没用，
       -- 而 tabstop/shiftwidth 不一致时缩进层级会错，看得见才有意义。
+      -- "spaces: N" 占 9 格，窗口一窄就被截，改成图标 + 数字只占 3 格。
+      -- 图标用 nerd-font 的 U+F03C（indent 缩进符号），比 U+21E5 ⇥ 顺眼；
+      -- 字形覆盖已用 fontTools 扫 cmap 确认 AgaveNFMono 含此码位（SimSun 不含，故不靠回退）。
       local spaces = {
         function()
           local sw = vim.bo.shiftwidth
           if sw == 0 then
             sw = vim.bo.tabstop
           end
-          return "spaces: " .. sw
+          return vim.fn.nr2char(0xF03C) .. " " .. sw
         end,
         padding = 1,
       }
