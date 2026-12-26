@@ -32,11 +32,15 @@ return {
       local icons = require("config.icons")
 
       -- 分支图标用旧版金色 #E8AB53（旧版 SLGitIcon），仅图标着色，分支名用默认色。
-      vim.api.nvim_set_hl(0, "SLGitIcon", { fg = "#E8AB53" })
+      -- 注意：这些自定义组必须自带 bg，否则 %#X# 处是透明底，会透出编辑区 #2C323B
+      -- （实测过：只给 fg 时 main / +0~0-0 那几段比栏底色亮一档，很明显）。
+      vim.api.nvim_set_hl(0, "SLGitIcon", { fg = "#E8AB53", bg = "#1e1e1e" })
       -- 改动计数配色：新增绿 / 修改琥珀黄 / 删除红。
-      vim.api.nvim_set_hl(0, "SLDiffAdd", { fg = "#7ee787" })
-      vim.api.nvim_set_hl(0, "SLDiffChange", { fg = "#e5c07b" })
-      vim.api.nvim_set_hl(0, "SLDiffDelete", { fg = "#ff7b72" })
+      vim.api.nvim_set_hl(0, "SLDiffAdd", { fg = "#7ee787", bg = "#1e1e1e" })
+      vim.api.nvim_set_hl(0, "SLDiffChange", { fg = "#e5c07b", bg = "#1e1e1e" })
+      vim.api.nvim_set_hl(0, "SLDiffDelete", { fg = "#ff7b72", bg = "#1e1e1e" })
+      -- 栏体默认组：自定义组结束后用它复位，不用 %*（%* 复位到全局默认，那个是透明的）。
+      vim.api.nvim_set_hl(0, "SLBar", { fg = "#ebdbb2", bg = "#1e1e1e" })
 
       -- 分隔线：旧版不是用 lualine 的 component_separators，而是手工把
       -- "%#SLSeparator#│%*" 塞进组件；颜色 #808080 也照旧版 SLSeparator。
@@ -84,7 +88,8 @@ return {
       local branch = {
         "branch",
         icons_enabled = true,
-        icon = "%#SLGitIcon#\238\156\165%*",
+        -- 图标组结束后用 %#SLBar# 复位（%* 会复位到透明的全局默认组）。
+        icon = "%#SLGitIcon#\238\156\165%#SLBar#",
         colored = false,
         padding = 1,
       }
@@ -120,7 +125,8 @@ return {
           }
           local out = {}
           for _, it in ipairs(items) do
-            out[#out + 1] = string.format("%%#%s#%s%d%%*", it.hl, it.sym, it.n)
+            -- 每个符号用 %#组# 上色后回 %#SLBar# 复位；不要用 %*（见文件头注释）。
+            out[#out + 1] = string.format("%%#%s#%s%d%%#SLBar#", it.hl, it.sym, it.n)
           end
           return table.concat(out, " ")
         end,
@@ -169,7 +175,7 @@ return {
           -- 左：模式(色块)、分支、诊断、改动 —— 旧版这四项之间没有竖线，
           -- 是连成一片的（用户明确要求 main 与 ×0 !0 之间不要分隔）。
           lualine_a = { { "mode", color = mode_block } },
-          lualine_b = { branch, diagnostics, diff },
+          lualine_b = { branch, diagnostics, sep(), diff },
           lualine_c = {},
           -- 右：缩进 │ 文件类型 │ 进度 │ 行:列(色块)
           -- 竖线只留这一处，与旧版一致（spaces: 4 │ markdown）。
