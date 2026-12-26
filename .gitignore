@@ -27,6 +27,16 @@
 # build 下的原始 lnk 备份（归档类，不进仓库）
 /build/backup/
 
+# Tracy profiling 编译产物 / 第三方克隆源码 / 工具包 / 排查缓存（本地留档，不进仓库）
+# 入库仅保留 build/*.cs 源码与 build/*.ico 图标
+/build/neovide-src/
+/build/skia-pkg/
+/build/tracy/
+/build/probe/
+/build/curlshim/
+/build/*.ps1
+/build/*.log
+
 # Copilot 本地授权状态（含 OAuth token，严禁入库；新系统授权后自动生成）
 /config/github-copilot/
 
