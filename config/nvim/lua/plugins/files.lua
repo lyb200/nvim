@@ -110,6 +110,12 @@ return {
           },
         },
         filters = { dotfiles = false, custom = { "^.git$" } },
+        -- 2026-12-26：开树卡死的根因是上游 nvim-tree 在 Windows + Neovim 0.13 下的
+        -- 路径无限循环（git/utils.lua project_files_to_project_dirs）：toplevel 为反斜杠、
+        -- fnamemodify(":h") 返回正斜杠，字符串比较永不命中；爬到盘符根 D:/ 后 :h 不收敛，
+        -- while 不退出，单线程满载。官方修复 #3424（commit 2b78110）已随插件升级到 master
+        -- 一并包含，本地 data 目录插件已对齐 origin/master，树内 git 状态符号正常保留。
+        -- 若日后插件被重装回旧版复发：把 nvim-tree 升到含 2b78110 的版本即可。
         git = { enable = true, ignore = true, timeout = 500 },
         actions = { open_file = { quit_on_open = false, resize_window = true } },
         update_focused_file = { enable = true, update_root = false },
