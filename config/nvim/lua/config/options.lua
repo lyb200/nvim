@@ -79,12 +79,16 @@ local options = {
   -- 下会偏粗偏亮，所以不用雅黑。qt 侧中文仍走系统回退。
   -- qt 也用 Mono 版 AgaveNFMono：比例版 `agave Nerd Font` 的诊断图标字形边界
   -- 越界（xMax 1755 > 字宽 1024），图标被放大并压住数字；Mono 版字形在字宽内。
-  -- 键帽 emoji（1️⃣ = '1'+VS16+U+20E3）：2026-12-26 曾用自制 KeycapBlank2 兜底字体
-  --   压掉彩色键帽以消除压字；同日用户改主意——要彩色键帽的原生渲染，不要像旧版那样
-  --   只剩纯数字。故 guifont 已还原，仅保留此注释备查：若以后要重启该方案，字体仍在
-  --   D:\neovim\fonts\KeycapBlank2.ttf（生成脚本 build\perf\make-keycap-blank-font.py，
-  --   已注册 HKCU 字体项），把 KeycapBlank2 加回下面这条回退链即可。
-  guifont = vim.g.neovide and "AgaveNFMono,SimSun:h18" or "AgaveNFMono:h18",
+  -- 键帽 emoji（1️⃣ = '1'+VS16+U+20E3）的兜底：内核对这个组合序列只算 1 格，
+  --   而 Segoe UI Emoji 的彩色键帽字形宽于 1 格，DirectWrite 直接画到下一格上，
+  --   压住后面的字（内核格宽改不动：ambiwidth / setcellwidths 实测都无效）。
+  --   所以改字形：KeycapBlank2 是自制极简字体，只含 0-9 # * 的数字轮廓
+  --   （从 AgaveNFMono 复制、等比缩放，字形与主字体一致）+ 两个零宽空字形（VS16、U+20E3）。
+  --   放进回退链后该组合被整簇用它渲染 → 数字照常显示、键帽框不画，不溢出也不压字
+  --   （代价：没有彩色键帽，表现与旧版一致——2026-12-26 用户两次改主意后最终选这个）。
+  --   字体文件：D:\neovim\fonts\KeycapBlank2.ttf（生成脚本 build\perf\make-keycap-blank-font.py），
+  --   已装到用户级 %LOCALAPPDATA%\Microsoft\Windows\Fonts 并注册 HKCU 字体项（换机需重装）。
+  guifont = vim.g.neovide and "AgaveNFMono,SimSun,KeycapBlank2:h18" or "AgaveNFMono:h18",
   -- 行距与旧版一致（nvim-qt 的 linespace 单位是像素）
   linespace = 4,
   winborder = "rounded",            -- 0.11+ 浮窗圆角
