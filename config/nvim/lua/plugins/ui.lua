@@ -43,10 +43,10 @@ return {
       local SEP_FG = "#808080"
       vim.api.nvim_set_hl(0, "SLSeparator", { fg = SEP_FG })
 
-      -- 整条状态栏统一底色（deus 的 Normal 底 #2c323b，与编辑区同色）。
-      -- 旧版是 darkplus 的 #303030 + 各区同底色，只靠竖线分区；
-      -- 新版原来用 theme="auto"，各 section 明暗不一，中间一段发黑，所以要显式给 theme。
-      local BAR_BG = "#2c323b"
+      -- 整条状态栏统一底色：旧版实测就是 #1E1E1E（拿旧版截图逐行取色得到，
+      -- 不是猜的：旧栏带 y=3..44 全是 #1E1E1E，上下才是编辑区 #2C323B），
+      -- 比编辑区更暗一档，栏和编辑区自然分界。旧版各区同底色、只靠竖线分区。
+      local BAR_BG = "#1e1e1e"
       local BAR_FG = "#ebdbb2"
       local function section(fg, bg)
         return { fg = fg or BAR_FG, bg = bg or BAR_BG }
@@ -75,9 +75,10 @@ return {
         return { fg = "#252525", bg = mode_bg(), gui = "bold" }
       end
 
-      -- 竖线分隔组件：左右各留一格空白，颜色固定 #808080，底色随 bar。
+      -- 竖线分隔组件：padding 为 0，靠左右邻居各自的 1 格 padding 撑出空隙，
+      -- 效果与旧版一样是"│"两侧各一格（之前自己再加 1+1 会显得过宽）。
       local function sep()
-        return { function() return "│" end, color = { fg = SEP_FG, bg = BAR_BG }, padding = { left = 1, right = 1 } }
+        return { function() return "│" end, color = { fg = SEP_FG, bg = BAR_BG }, padding = 0 }
       end
 
       local branch = {
@@ -165,11 +166,13 @@ return {
           disabled_filetypes = { statusline = { "alpha", "dashboard" } },
         },
         sections = {
-          -- 左：模式(色块) │ 分支 │ 诊断 │ 改动
+          -- 左：模式(色块)、分支、诊断、改动 —— 旧版这四项之间没有竖线，
+          -- 是连成一片的（用户明确要求 main 与 ×0 !0 之间不要分隔）。
           lualine_a = { { "mode", color = mode_block } },
-          lualine_b = { branch, sep(), diagnostics, sep(), diff },
+          lualine_b = { branch, diagnostics, diff },
           lualine_c = {},
           -- 右：缩进 │ 文件类型 │ 进度 │ 行:列(色块)
+          -- 竖线只留这一处，与旧版一致（spaces: 4 │ markdown）。
           -- 去掉 encoding / fileformat：旧版没有，且会画出 utf-8 和一个 Windows 图标。
           lualine_x = { spaces, sep(), "filetype" },
           -- 进度：旧版是裸百分数，见上面 progress 组件的说明。
