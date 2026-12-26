@@ -37,6 +37,49 @@ return {
       vim.api.nvim_set_hl(0, "SLDiffAdd", { fg = "#7ee787" })
       vim.api.nvim_set_hl(0, "SLDiffChange", { fg = "#e5c07b" })
       vim.api.nvim_set_hl(0, "SLDiffDelete", { fg = "#ff7b72" })
+
+      -- 分隔线：旧版不是用 lualine 的 component_separators，而是手工把
+      -- "%#SLSeparator#│%*" 塞进组件；颜色 #808080 也照旧版 SLSeparator。
+      local SEP_FG = "#808080"
+      vim.api.nvim_set_hl(0, "SLSeparator", { fg = SEP_FG })
+
+      -- 整条状态栏统一底色（deus 的 Normal 底 #2c323b，与编辑区同色）。
+      -- 旧版是 darkplus 的 #303030 + 各区同底色，只靠竖线分区；
+      -- 新版原来用 theme="auto"，各 section 明暗不一，中间一段发黑，所以要显式给 theme。
+      local BAR_BG = "#2c323b"
+      local BAR_FG = "#ebdbb2"
+      local function section(fg, bg)
+        return { fg = fg or BAR_FG, bg = bg or BAR_BG }
+      end
+      local theme = {
+        normal   = { a = section(), b = section(), c = section(), x = section(), y = section(), z = section() },
+        insert   = { a = section(), b = section(), c = section(), x = section(), y = section(), z = section() },
+        visual   = { a = section(), b = section(), c = section(), x = section(), y = section(), z = section() },
+        replace  = { a = section(), b = section(), c = section(), x = section(), y = section(), z = section() },
+        command  = { a = section(), b = section(), c = section(), x = section(), y = section(), z = section() },
+        terminal = { a = section(), b = section(), c = section(), x = section(), y = section(), z = section() },
+        inactive = { a = section(), b = section(), c = section(), x = section(), y = section(), z = section() },
+      }
+
+      -- 旧版各模式的色块颜色（nvim-qt 时的 mode_color 表），模式块与行号块共用。
+      local mode_color = {
+        n = "#569cd6", i = "#6a9955", v = "#c586c0", V = "#c586c0", ["\22"] = "#c586c0",
+        c = "#4ec9b0", s = "#ce9178", S = "#ce9178", ic = "#dcdcaa",
+        R = "#d16969", Rv = "#d16969", r = "#d16969",
+        rm = "#4ec9b0", ["r?"] = "#4ec9b0", ["!"] = "#4ec9b0", t = "#d7ba7d",
+      }
+      local function mode_bg()
+        return mode_color[vim.fn.mode()] or "#569cd6"
+      end
+      local function mode_block()
+        return { fg = "#252525", bg = mode_bg(), gui = "bold" }
+      end
+
+      -- 竖线分隔组件：左右各留一格空白，颜色固定 #808080，底色随 bar。
+      local function sep()
+        return { function() return "│" end, color = { fg = SEP_FG, bg = BAR_BG }, padding = { left = 1, right = 1 } }
+      end
+
       local branch = {
         "branch",
         icons_enabled = true,
@@ -83,21 +126,55 @@ return {
         padding = 1,
       }
 
+      -- 缩进宽度：旧版这里是 "spaces: N"（取 shiftwidth），用来顶替新版的
+      -- encoding(utf-8) 和 fileformat(windows 图标)——那两个对这本笔记没用，
+      -- 而 tabstop/shiftwidth 不一致时缩进层级会错，看得见才有意义。
+      local spaces = {
+        function()
+          local sw = vim.bo.shiftwidth
+          if sw == 0 then
+            sw = vim.bo.tabstop
+          end
+          return "spaces: " .. sw
+        end,
+        padding = 1,
+      }
+
+      -- 进度：旧版是裸百分数，lualine 内置 progress 组件会把首行/末行换成
+      -- "Top"/"Bot"（components/progress.lua 里写死的），所以自己算百分比。
+      -- 注意：% 在 statusline 里是转义符，必须输出 "70%%"，直接写 "70%" 会让
+      -- lualine 写 statusline 选项时报 E539（% 后面是空格属于非法项），整条栏变空。
+      local progress = {
+        function()
+          local cur = vim.fn.line(".")
+          local total = vim.fn.line("$")
+          if total <= 0 then
+            return "0%%"
+          end
+          return string.format("%d%%%%", math.floor(cur / total * 100))
+        end,
+        padding = 1,
+      }
+
       require("lualine").setup({
         options = {
-          theme = "auto",
+          theme = theme,
           component_separators = { left = "", right = "" },
           section_separators = { left = "", right = "" },
           globalstatus = true,
           disabled_filetypes = { statusline = { "alpha", "dashboard" } },
         },
         sections = {
-          lualine_a = { "mode" },
-          lualine_b = { branch, diagnostics, diff },
+          -- 左：模式(色块) │ 分支 │ 诊断 │ 改动
+          lualine_a = { { "mode", color = mode_block } },
+          lualine_b = { branch, sep(), diagnostics, sep(), diff },
           lualine_c = {},
-          lualine_x = { "encoding", "fileformat", "filetype" },
-          lualine_y = { "progress" },
-          lualine_z = { "location" },
+          -- 右：缩进 │ 文件类型 │ 进度 │ 行:列(色块)
+          -- 去掉 encoding / fileformat：旧版没有，且会画出 utf-8 和一个 Windows 图标。
+          lualine_x = { spaces, sep(), "filetype" },
+          -- 进度：旧版是裸百分数，见上面 progress 组件的说明。
+          lualine_y = { progress },
+          lualine_z = { { "location", color = mode_block } },
         },
         extensions = { "nvim-tree", "quickfix" },
       })
