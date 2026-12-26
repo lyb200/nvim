@@ -79,10 +79,36 @@ return {
         return { fg = "#252525", bg = mode_bg(), gui = "bold" }
       end
 
+      -- 窗口宽度门槛（列）：状态栏装不下时按重要性逐级让步，
+      -- 先摘文件类型，再摘缩进指示和改动计数；模式/分支/诊断/进度/行列始终保留。
+      -- 门槛贴着实际需要定，不是随手取整：整条栏的可见内容约 55 列
+      -- （左段模式+分支+诊断+计数约 32，右段缩进+文件类型+进度+行列约 24），
+      -- 所以 100 列还远没到装不下的程度，只有 ≤70 列才开始挤。
+      local MIN_DIFF = 80      -- 改动计数：与旧版一致的门槛
+      local MIN_SPACES = 60    -- 缩进指示：窄于此连它一起摘
+      local MIN_FILETYPE = 70  -- 文件类型：最先让步
+      local function wider_than(n)
+        return vim.fn.winwidth(0) > n
+      end
+      local function show_filetype()
+        return wider_than(MIN_FILETYPE)
+      end
+      local function show_spaces()
+        return wider_than(MIN_SPACES)
+      end
+      local function show_diff()
+        return wider_than(MIN_DIFF)
+      end
+
       -- 竖线分隔组件：padding 为 0，靠左右邻居各自的 1 格 padding 撑出空隙，
       -- 效果与旧版一样是"│"两侧各一格（之前自己再加 1+1 会显得过宽）。
-      local function sep()
-        return { function() return "│" end, color = { fg = SEP_FG, bg = BAR_BG }, padding = 0 }
+      -- 传 cond 时跟隔壁组件同进退，否则邻居隐藏后会剩一根悬空竖线贴在中间。
+      local function sep(opts)
+        local comp = { function() return "│" end, color = { fg = SEP_FG, bg = BAR_BG }, padding = 0 }
+        if opts and opts.cond then
+          comp.cond = opts.cond
+        end
+        return comp
       end
 
       local branch = {
@@ -112,8 +138,13 @@ return {
       -- 改动计数：自定义函数组件，0 也常显（同诊断）。
       -- 符号 +(新增) ~(修改) -(删除)，取数读 gitsigns 状态字典；
       -- 字典字段 added/changed/removed，modified 对应 changed；字典缺失按 0 计。
+      -- 窗口窄于 MIN_DIFF 列时整段隐藏（与旧版一致）：挂 cond，函数里再判一次做双保险
+      -- （headless 实测：winwidth=60 不出现 +0，120 则出现）。
       local diff = {
         function()
+          if not show_diff() then
+            return ""
+          end
           local dict = vim.b.gitsigns_status_dict
           local added = (dict and dict.added) or 0
           local modified = (dict and dict.changed) or 0
@@ -130,6 +161,7 @@ return {
           end
           return table.concat(out, " ")
         end,
+        cond = show_diff,
         padding = 1,
       }
 
@@ -141,12 +173,24 @@ return {
       -- 字形覆盖已用 fontTools 扫 cmap 确认 AgaveNFMono 含此码位（SimSun 不含，故不靠回退）。
       local spaces = {
         function()
+          if not show_spaces() then
+            return ""
+          end
           local sw = vim.bo.shiftwidth
           if sw == 0 then
             sw = vim.bo.tabstop
           end
           return vim.fn.nr2char(0xF03C) .. " " .. sw
         end,
+        cond = show_spaces,
+        padding = 1,
+      }
+
+      -- 文件类型（图标 + 名字）：窄窗口第一个让步，连图标一起隐藏。
+      local filetype = {
+        "filetype",
+        icons_enabled = true,
+        cond = show_filetype,
         padding = 1,
       }
 
@@ -178,12 +222,13 @@ return {
           -- 左：模式(色块)、分支、诊断、改动 —— 旧版这四项之间没有竖线，
           -- 是连成一片的（用户明确要求 main 与 ×0 !0 之间不要分隔）。
           lualine_a = { { "mode", color = mode_block } },
-          lualine_b = { branch, diagnostics, sep(), diff },
+          lualine_b = { branch, diagnostics, sep({ cond = show_diff }), diff },
           lualine_c = {},
           -- 右：缩进 │ 文件类型 │ 进度 │ 行:列(色块)
           -- 竖线只留这一处，与旧版一致（spaces: 4 │ markdown）。
           -- 去掉 encoding / fileformat：旧版没有，且会画出 utf-8 和一个 Windows 图标。
-          lualine_x = { spaces, sep(), "filetype" },
+          -- 窄窗口：文件类型先隐藏，竖线跟着一起走；再窄则缩进也隐藏。
+          lualine_x = { spaces, sep({ cond = show_filetype }), filetype },
           -- 进度：旧版是裸百分数，见上面 progress 组件的说明。
           lualine_y = { progress },
           lualine_z = { { "location", color = mode_block } },

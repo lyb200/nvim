@@ -126,11 +126,19 @@ autocmd("BufWinEnter", {
 -- =====================================================================
 -- 复制时高亮
 -- =====================================================================
+-- 0.13 起 vim.hl.on_yank 已弃用（runtime/lua/vim/hl.lua:231-234：
+--   vim.deprecate('vim.hl.on_yank', 'vim.hl.hl_op', '0.14')），
+-- 而删除行也会触发 TextYankPost，于是每删一次就在命令行打一条 "vim.hl.on_yank
+-- is deprecated. Run :checkhealth vim.deprecated"。
+-- 新接口 vim.hl.hl_op 只对 operator 为 y / p / P 的事件出手（hl.lua:193-197），
+-- 删除时直接 return，既不再刷提示，也不会给删除动作加高亮。
+-- 0.12.x 内核没有 hl_op，回退到旧的 on_yank（那个版本里它还没弃用）。
 augroup("YankHighlight", { clear = true })
 autocmd("TextYankPost", {
   group = "YankHighlight",
   callback = function()
-    vim.hl.on_yank({ higroup = "IncSearch", timeout = 150 })
+    local highlight = vim.hl.hl_op or vim.hl.on_yank
+    highlight({ higroup = "IncSearch", timeout = 150 })
   end,
 })
 
