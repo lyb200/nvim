@@ -2,26 +2,30 @@
 --   1) 正文色温/亮度微调
 --   2) 把 treesitter 的 markdown 组映射回旧版 nvim-qt 的 Vim 语法配色
 --
--- 为什么要做第 2 件：deus 本身没定义任何 markdown 组，新版靠 Neovim 的
+-- 为什么要做第 2 件：deus 本身只定义了旧版沿用的 Vim 语法组（markdownH1..H6、
+-- markdownCode 等），没定义 treesitter 的 @markup.* 组；新版靠 Neovim 的
 -- treesitter 默认链接，结果 @markup.raw / @markup.quote / @markup.list 全被
--- 链到 Special（deusOrange #fe8019），markdown 里代码块、引用、列表符号
--- 整片发橙。旧版走 Vim 正则语法，实测映射是：
+-- 链到 Special（deusOrange #fe8019），markdown 里代码块、引用、列表符号整片发橙。
+-- 旧配置 nvim-treesitter 里 markdown 是 disable 的，旧版走 Vim 正则语法，实测为准：
 --
---   标题 H1   -> 青   #7dcfff 粗
---   标题 H2   -> 浅橙 #ff9e64 粗
---   标题 H3   -> 蜜黄 #fabd2f 粗
---   标题 H4   -> 深橙 #fe8019 粗
---   标题 H5   -> 暗金黄 #bd8a4d 粗
---   标题 H6   -> 紫   #bb9af7 粗
---   标题井号   -> deusOrange     #fe8019
---   代码/行内码-> deusAqua       #8ec07c
---   引用块     -> deusGray       #928374
---   无序列表符 -> deusPurple     #C678DD
---   有序列表符 -> deusGray       #928374
---   链接 URL   -> deusPurple     #C678DD
---   链接文字   -> deusGray       #928374
+--   标题 H1   -> deusGreenBold   #98c379 粗   (deus.vim L1154)
+--   标题 H2   -> deusGreenBold   #98c379 粗   (L1155)
+--   标题 H3   -> deusYellowBold  #fabd2f 粗   (L1156)
+--   标题 H4   -> deusYellowBold  #fabd2f 粗   (L1157)
+--   标题 H5   -> deusYellow      #fabd2f 不粗 (L1158)
+--   标题 H6   -> deusYellow      #fabd2f 不粗 (L1159)
+--   标题井号   -> deusOrange      #fe8019 不粗 (L1175)
+--   代码/行内码-> deusAqua        #8ec07c      (L1161-1163)
+--   引用块     -> deusGray        #928374      (L1165)
+--   无序列表符 -> deusPurple      #C678DD      (L1166)
+--   有序列表符 -> deusGray        #928374      (L1167)
+--   链接 URL   -> deusPurple      #C678DD      (L1176)
+--   链接文字   -> deusGray+下划线  #928374      (L1179)
 --
 -- 下面按这张表覆盖对应的 @markup.* 组。
+-- 注：2026-12-20 这里曾写过一版"六层彩虹"的标题配色（青/浅橙/蜜黄/深橙/暗金/紫），
+-- 那组十六进制值是 Tokyo Night 的，不是 deus 的，与旧版对不上；2026-12-26 按
+-- deus.vim 原定义 + 0.9 实测更正为上面四档。
 
 -- 正文色：前端改回 nvim-qt 后，deus 原值 #ebdbb2 就是旧版看到的样子，
 -- 不再做色温/亮度修正，保持与旧版一字不差。
@@ -34,36 +38,33 @@ local palette = {
   gray   = "#928374",
   purple = "#C678DD",
   orange = "#fe8019",
-  -- Tokyo Night 标题六层彩虹色（仅用于 @markup.heading.1..6），t_ 前缀避免牵连上面被代码/列表引用的键
-  t_red    = "#f7768e",
-  t_orange = "#ff9e64",
-  t_yellow = "#e0af68",
-  t_yellow_dim = "#bd8a4d",
-  t_green  = "#9ece6a",
-  t_blue   = "#7aa2f7",
-  t_honey  = "#fabd2f",
-  t_cyan   = "#7dcfff",
-  t_purple = "#bb9af7",
   -- 标题底色块已移到 config/markdown-render.lua，不在此定义。
 }
 
 -- 组名 -> 高亮属性
 local overrides = {
-  -- 标题分级（Tokyo Night 六层彩虹，全粗）
-  ["@markup.heading"]    = { fg = palette.t_red, bold = true },
-  ["@markup.heading.1"]  = { fg = palette.t_cyan, bold = true },
-  ["@markup.heading.2"]  = { fg = palette.t_orange, bold = true },
-  ["@markup.heading.3"]  = { fg = palette.t_honey, bold = true },
-  ["@markup.heading.4"] = { fg = palette.orange, bold = true },
-  ["@markup.heading.5"] = { fg = palette.t_yellow_dim, bold = true },
-  ["@markup.heading.6"] = { fg = palette.t_purple, bold = true },
-  -- regex 语法兜底组（TS 未挂载时生效），与上面六层同色
-  ["markdownH1"] = { fg = palette.t_cyan, bold = true },
-  ["markdownH2"] = { fg = palette.t_orange, bold = true },
-  ["markdownH3"] = { fg = palette.t_honey, bold = true },
-  ["markdownH4"] = { fg = palette.orange, bold = true },
-  ["markdownH5"] = { fg = palette.t_yellow_dim, bold = true },
-  ["markdownH6"] = { fg = palette.t_purple, bold = true },
+  -- 标题分级：完全照 deus 对旧版遗留组的定义，一个字没改。
+  -- 依据（deus.vim L1154-1159，实测 0.9+deus 解析结果一致）：
+  --   markdownH1/H2 -> deusGreenBold  #98c379 粗
+  --   markdownH3/H4 -> deusYellowBold #fabd2f 粗
+  --   markdownH5/H6 -> deusYellow     #fabd2f 不粗
+  --   markdownHeadingDelimiter -> deusOrange #fe8019 不粗（井号，见下）
+  -- 旧配置 nvim-treesitter 里 markdown 是 disable 的，所以旧版走 Vim 正则语法，
+  -- 看到的就是这四档颜色 + 单色井号。新版 TS 用 @markup.heading.N，故在此一一映射。
+  ["@markup.heading"]   = { fg = palette.green, bold = true },
+  ["@markup.heading.1"] = { fg = palette.green, bold = true },
+  ["@markup.heading.2"] = { fg = palette.green, bold = true },
+  ["@markup.heading.3"] = { fg = palette.yellow, bold = true },
+  ["@markup.heading.4"] = { fg = palette.yellow, bold = true },
+  ["@markup.heading.5"] = { fg = palette.yellow },
+  ["@markup.heading.6"] = { fg = palette.yellow },
+  -- regex 语法兜底组（TS 未挂载时生效）：直接与 deus 原定义一致
+  ["markdownH1"] = { fg = palette.green, bold = true },
+  ["markdownH2"] = { fg = palette.green, bold = true },
+  ["markdownH3"] = { fg = palette.yellow, bold = true },
+  ["markdownH4"] = { fg = palette.yellow, bold = true },
+  ["markdownH5"] = { fg = palette.yellow },
+  ["markdownH6"] = { fg = palette.yellow },
 
   -- 标题井号（# 到 ######）：旧版是 markdownHnDelimiter -> markdownHeadingDelimiter，
   -- 统一 deusOrange 单色、不加粗。新版由 after/queries/markdown/highlights.scm 把井号
