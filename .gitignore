@@ -7,6 +7,7 @@
 # 二进制内核 / 图形前端（新系统按 docs/README.md 部署说明下载安装）
 /bin/
 /neovide/
+/nvim-qt/
 /share/
 /lib/
 

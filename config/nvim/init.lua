@@ -30,6 +30,7 @@ if not ok_hd then
   vim.notify("markdown-heading.setup 失败：" .. tostring(err_hd), vim.log.levels.WARN)
 end
 require("config.lazy")
+require("config.workroot")  -- 首页 f/t 的搜索起点（启动器把 cwd 带到程序目录）
 require("config.keymaps")
 require("config.autocmds")
 require("config.warmup").setup()   -- 空闲期后台预载命令行补全引擎

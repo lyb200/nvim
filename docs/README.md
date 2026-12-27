@@ -11,7 +11,7 @@
 |---|---|---|
 | Neovide（推荐，桌面/任务栏/热键都指向它） | `D:\neovim\launchers\neovidefocus.exe` | 单实例 GUI 桩：已有窗口就置前，没有才冷启动；冷启动经 ps1 设 XDG 变量并传 `--neovim-bin D:\neovim\bin\nvim.exe` |
 | 终端 | `D:\neovim\launchers\nvim.cmd` （或 `D:\neovim\launchers\nvim.cmd 文件路径`） | Windows Terminal 里跑 |
-| nvim-qt（旧式 GUI，备选） | `D:\neovim\launchers\nvim-qt.vbs` | 仅保留兜底（原 .cmd 被火绒隔离，改 vbs） |
+| nvim-qt（旧式 GUI，备选） | `D:\neovim\launchers\nvimfocus.exe` | 单实例 GUI 桩：只聚焦**本版**窗口（按进程 exe 路径 / `--nvim` 目标认，旧版窗口不会被抢），冷启动用自己的 `D:\neovim\nvim-qt\nvim-qt.exe`；`nvim-qt.vbs` 仍是兜底 |
 | Neovide 底层包装脚本 | `D:\neovim\launchers\neovide.cmd` | 封装 4 个 XDG 变量 + PATH 前置 + `--neovim-bin`；注册表「打开方式」与手动终端调用走它，桌面/任务栏快捷方式不再直连它（避免 .cmd 控制台闪一下） |
 | 直接用 nvim.exe | 必须先设 4 个 XDG 变量，见下面「路径」 | |
 
@@ -152,6 +152,9 @@ D:\neovim\
 │
 ├── bin\nvim.exe            Neovim 0.13.0 内核 + 工具 dll（活动目录，git 忽略）
 ├── neovide\neovide.exe     Neovide 0.17.7 图形前端 26 MB（二进制，git 忽略）
+├── nvim-qt\nvim-qt.exe     nvim-qt 0.2.20 + 它自己的 Qt6 运行库/插件（本版独立副本，git 忽略；
+│                          从 C:\nvim\bin 复制 exe + Qt6*.dll + libgcc/libstdc++/libwinpthread + 各插件目录，
+│                          45.7 MB、64 个文件。旧版仍用 C:\nvim\bin\nvim-qt.exe，两边从此互不影响）
 ├── share\  lib\            官方 runtime 与 treesitter 解析器 dll（活动目录，git 忽略）
 ├── dist\                   内核版本归档（本地留档，git 忽略；见「内核版本切换」）
 │   ├── 0.13.0\{bin,share,lib}   当前活动版本快照

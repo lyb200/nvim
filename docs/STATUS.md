@@ -499,6 +499,22 @@ $env:XDG_STATE_HOME="D:\neovim\state";   $env:XDG_CACHE_HOME="D:\neovim\cache"
 
 拆账的办法：`--startuptime` 里按自身耗时排序看 Top 25；`sourcing init.lua` 的自身耗时太大时，说明时间花在没被日志记录的 Lua 执行里（lazy 的 spec 求值、插件 `config` 函数），此时改用「配置副本 + 单项改动」的 A/B 法：拷一份配置到 `_test\prof`，把 `XDG_CONFIG_HOME` 指过去，一次只改一处，每次跑 2 轮看差值。2026-12-18 的 265 ms 定位就是这么来的——直接读日志是查不出来的。
 
+**必须按真实入口量（2026-12-27 的教训）**：上面两条测的都是"直接起 exe"，会绕过启动器里那层脚本开销，用户点的是任务栏 pin 或 HotKeyP，链路不一样。
+
+```powershell
+# 真实入口：等同双击 .lnk（HotKeyP 那条热键指向的是同一个聚焦 exe，可直接 Start-Process 该 exe）
+$click = Get-Date
+# 任务栏 pin 的真实位置；不确定名字就先列目录看
+Start-Process -FilePath "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\neovide.lnk"
+# 轮询只用快接口：Get-Process / Get-CimInstance 每轮 100–200 ms，会把测得的"进程出现"整体推大
+while (-not ([System.Diagnostics.Process]::GetProcessesByName('neovide'))) { Start-Sleep -Milliseconds 10 }
+((Get-Date) - $click).TotalMilliseconds
+```
+
+- 实测反差：新版 Neovide "直接起 exe" 289–510 ms，按 `.lnk` 实测 **1530–1741 ms**；旧版 `.lnk` 进程 65–66 ms（窗口 ~210 ms）。用户"感觉差不多"是准确的，先前"新版快 3 倍"的结论是量错入口得出的。
+- 差异来源：`scripts\focus-or-launch-neovide.ps1` 里 `Start-Process -FilePath wscript.exe -WindowStyle Hidden -Wait` 等 ime-check.vbs 阻塞约 1050 ms（脚本自身只跑 15 ms），外加 PowerShell 冷启动约 150 ms、`Add-Type` 编译 P/Invoke 约 184 ms。
+- 因此任何"启动快慢"的判断、任何启动链改动后的验收，都必须按 `.lnk` / 聚焦 exe 量一次，不能只报 exe 级或 `--startuptime` 的数字。
+
 ---
 
 ## 8.5 目录归类与 git 部署（2026-12-20）

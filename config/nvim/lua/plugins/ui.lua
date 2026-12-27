@@ -324,11 +324,14 @@ return {
       })
 
       dashboard.section.buttons.val = {
-        dashboard.button("f", icons.documents.Files .. "   Find file", "<cmd>Telescope find_files<cr>"),
+        -- 2026-12-27：f / t 不直接调 :Telescope（它按 cwd 搜，而任务栏启动时
+        -- cwd 是 D:\neovim\launchers，结果只列出几个 exe、grep 永远 0 条）。
+        -- 改走 config/workroot.lua 算出的工作根。
+        dashboard.button("f", icons.documents.Files .. "   Find file", "<cmd>lua require('config.workroot').find_files()<cr>"),
         dashboard.button("e", icons.ui.NewFile .. "   New file", "<cmd>enew<cr>"),
         dashboard.button("p", icons.git.Repo .. "   Find project", "<cmd>lua require('telescope').extensions.projects.projects()<cr>"),
         dashboard.button("r", icons.ui.History .. "   Recent files", "<cmd>Telescope oldfiles<cr>"),
-        dashboard.button("t", icons.ui.List .. "   Find text", "<cmd>Telescope live_grep<cr>"),
+        dashboard.button("t", icons.ui.List .. "   Find text", "<cmd>lua require('config.workroot').live_grep()<cr>"),
         dashboard.button("c", icons.ui.Gear .. "   Config", "<cmd>e D:/neovim/config/nvim/init.lua<cr>"),
         dashboard.button("q", icons.diagnostics.Error .. "   Quit", "<cmd>qa<cr>"),
       }
