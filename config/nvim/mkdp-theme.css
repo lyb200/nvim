@@ -3,11 +3,14 @@
  * 用途：官方默认的 shadcn 主题在这里把引用块竖线、水平分割线、
  * 页面左右边缘的 drag 指示线（.page-resizer::after）渲染成偏红色，
  * 与原来 iamcco 版的灰色观感不一致。此文件把它们统一改成中性灰。
+ * 另外承载本仓库自己的正文排版规则（中文两端对齐，见文件末尾）。
  *
  * 生效方式：在 plugins/markdown.lua 里设置
  *   theme_css = vim.fn.stdpath("config") .. "/mkdp-theme.css"
- * 服务端会把本文件作为 /_theme/theme.css 注入页面，且排在最后，
- * 所以这里的变量优先级高于内置 globals.css。
+ * 服务端会把它作为 /_theme/theme.css 注入页面（src/server.rs 的 /_theme/ 路由），
+ * 页头里 <link> 顺序为 markdown.css → highlight.css → theme.css（app/src/app/layout.tsx），
+ * 即本文件**最后加载、且是叠加而非替换**，所以既不用复制插件内置样式，
+ * 也不受插件升级影响：插件换了自己的 CSS，这里的规则照样在最后生效。
  */
 
 /* 浅色主题（系统为浅色时生效） */
@@ -78,6 +81,34 @@
   overflow-wrap: anywhere;
   word-break: normal;
   min-width: 0;
+}
+
+/* ------------------------------------------------------------------
+ * 正文排版：中文两端对齐（2026-12-27）
+ *
+ * 与旧版（iamcco mkdp）观感统一：右边缘对齐，段末一行不拉伸。
+ * 浏览器只会"拉开"字符间距铺满整行，不会像 Word 那样压缩字距把下一个
+ * 字挤回上一行，所以这里只解决右边缘参差，不改变断行位置。
+ * pre / code / 表格数字列不写 text-align，保持原样。
+ *
+ * 放在本文件而不是 g:mkdp_markdown_css：后者是整体替换内置样式，
+ * 得整份复制插件 CSS 再追加，升级一次就得重抄一次；theme.css 是
+ * 叠加且最后加载，天生与插件版本解耦。
+ * ------------------------------------------------------------------ */
+.markdown-body p,
+.markdown-body li,
+.markdown-body blockquote p,
+.markdown-body dd {
+  text-align: justify;
+  text-align-last: left;      /* 段末一行不拉伸 */
+  text-justify: inter-ideograph;
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: none;
+}
+.markdown-body {
+  line-break: strict;          /* 标点不出现在行首（避免"。"顶格） */
+  text-rendering: optimizeLegibility;
 }
 
 /* ------------------------------------------------------------------
