@@ -145,13 +145,30 @@ autocmd("TextYankPost", {
 -- =====================================================================
 -- 恢复上次光标位置
 -- =====================================================================
+-- 只在“真正初次打开”时归位：该缓冲区还没归过位，且光标仍停在首行首列。
+-- 起因（2026-12-27）：旧版那边复现出“保存后执行 :git add . 光标跳到别处”——
+-- 命令让文件被重读、再次触发 BufReadPost，恢复逻辑就把光标拽到 '" 标记
+-- （上次离开文件的位置）。新版 fugitive 目前不重读该文件，所以暂时不现形，
+-- 但同一逻辑同样没有守卫（:doautocmd BufReadPost 即可复现跳到旧标记），
+-- 因此与旧版保持一致：重读、:e 之类的再次读入一律不动光标。
 augroup("LastPlace", { clear = true })
 autocmd("BufReadPost", {
   group = "LastPlace",
-  callback = function()
-    local mark = vim.api.nvim_buf_get_mark(0, '"')
-    local lcount = vim.api.nvim_buf_line_count(0)
-    if mark[1] > 0 and mark[1] <= lcount then
+  callback = function(args)
+    local buf = args.buf
+    if vim.b[buf].lastplace_done then
+      return -- 同一缓冲区再次读入（临时缓冲区返回、:e 重读）：不动光标
+    end
+    vim.b[buf].lastplace_done = true
+    if vim.api.nvim_get_current_buf() ~= buf then
+      return
+    end
+    local pos = vim.api.nvim_win_get_cursor(0)
+    if pos[1] ~= 1 or pos[2] ~= 0 then
+      return -- 光标已在别处，说明不是刚打开，别抢
+    end
+    local mark = vim.api.nvim_buf_get_mark(buf, '"')
+    if mark[1] > 0 and mark[1] <= vim.api.nvim_buf_line_count(buf) then
       pcall(vim.api.nvim_win_set_cursor, 0, mark)
     end
   end,
