@@ -85,16 +85,54 @@ autocmd("BufWinEnter", {
     local function try(fn)
       pcall(fn)
     end
-    try(function() vim.bo[args.buf].undofile = false end)
+    -- 2026-12-27 按用户要求与旧版一致：大文件保留跨会话 undo（不写 undofile=false），
+    -- 也保留折叠（foldenable 沿用全局 true）。撤销历史是大笔记最重要的保险。
+    try(function() vim.bo[args.buf].undofile = true end)
     try(function() vim.bo[args.buf].swapfile = false end)
+    -- foldmethod 保持 manual：markdown 的 TS foldexpr 在 treesitter 停掉后取不到折叠，
+    -- 而 expr 方式会对整条缓冲反复求值。旧版本来也没有自动折叠（foldmethod 默认 manual），
+    -- 所以这里与旧版行为一致；只是不再像以前那样把 foldenable 一并关掉。
     try(function() vim.wo.foldmethod = "manual" end)
+    try(function() vim.wo.foldenable = true end)
     try(function() vim.bo[args.buf].spell = false end)
     -- synmaxcol 是 buffer-local，用 vim.wo 写会抛 E5113（被 pcall 吞掉 = 从未生效），必须用 vim.bo
-    try(function() vim.bo[args.buf].synmaxcol = 160 end)
+    -- 2026-12-27 从 160 提到 500：160 会把长引用/长行第 161 列之后的文字判为无高亮，
+    -- 与旧版（options.lua:90 synmaxcol=500）对齐
+    try(function() vim.bo[args.buf].synmaxcol = 500 end)
     try(function() vim.wo.list = false end)
     -- 刻意不动 wrap：大笔记也要折行，否则阅读时得左右横移
     -- 大文件关掉 treesitter 增量解析，改走 regex 语法，滚动更跟手
     try(function() vim.treesitter.stop(args.buf) end)
+    -- 2026-12-27 regex 兜底：新配置全局 `syntax off`，markdown 又有 MarkdownSyntax 组
+    -- 故意写 b:current_syntax 让 synload 跳过加载。于是 treesitter 一停，整篇 markdown
+    -- （标题、引用、代码块）全无颜色。这里针对大文件单独清标记并 source 一次 runtime 语法，
+    -- 只影响该 buffer，不动全局 :syntax 开关。
+    try(function()
+      local ft = vim.bo[args.buf].filetype
+      if ft == "" then
+        return
+      end
+      vim.bo[args.buf].syntax = ft
+      vim.b[args.buf].current_syntax = nil
+      vim.api.nvim_buf_call(args.buf, function()
+        vim.cmd("runtime! syntax/" .. ft .. ".vim")
+        -- runtime markdown.vim 只给 `>` 这一个标记上色（markdownBlockquote ">…"），
+        -- 引用正文仍是正文色。旧版靠 after/syntax/markdown.vim 里的
+        -- `syn region mkdBlockquote start=/^\s*>/ end=/$/` 把整行刷成引用灰，
+        -- 这里补同样的区域，颜色取 treesitter 的 @markup.quote，保证与新版观感一致
+        if ft == "markdown" then
+          local ok, hl = pcall(vim.api.nvim_get_hl, 0, { name = "@markup.quote", link = false })
+          if ok and hl and hl.fg then
+            vim.api.nvim_set_hl(0, "MarkdownQuoteFallback", { fg = hl.fg })
+          else
+            vim.cmd("hi def link MarkdownQuoteFallback Comment")
+          end
+          -- 用 syn match 而不是 syn region：`end=/$/` 单行收尾在 0.13 实测会漏到下一行，
+          -- 整段正文都被刷成引用色；`^\s*>.*` 一行一条，不会越界
+          vim.cmd("syntax match MarkdownQuoteFallback /^\\s*>.*/")
+        end
+      end)
+    end)
     try(function() vim.b[args.buf].big_file = false end)
   end,
 })
