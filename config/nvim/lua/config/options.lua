@@ -44,6 +44,12 @@ local options = {
   ruler = true,
   showtabline = 2,
   cmdheight = 1,
+  -- 启动期状态栏占位：lualine 是 event = "VeryLazy" 加载，在它接管之前，0.13 会
+  -- 用内置默认 statusline 渲染 alpha 首页缓冲（buftype=nofile + modifiable=false），
+  -- 窗口左下角就闪出 "[Scratch] [-]"（见工作记录 19:36 条）。先占一个空格把这行
+  -- 变空；lualine 加载后会用 "%#lualine_transparent#" 覆盖全局 statusline。
+  laststatus = 2,
+  statusline = " ",
   shiftround = true,
   signcolumn = "yes",
   list = true,

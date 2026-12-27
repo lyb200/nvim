@@ -96,12 +96,14 @@ $env:XDG_RUNTIME_DIR="D:\neovim\run"
 
 两套结构完全对称，只是目标进程名不同（`nvim-qt` / `neovide`）。**两个版本的 exe 对照，防止以后忘记：**
 
-| 前端 | 聚焦/启动 exe | 回退 ps1 | C# 源码 | 日志 |
+| 前端 | 聚焦/启动 exe | 回退 ps1（仅 nvim-qt.vbs / launch-focus.vbs 等旧入口还用） | C# 源码 | 日志 |
 |---|---|---|---|---|
-| **nvim-qt**（qt 兜底，旧） | `D:\neovim\launchers\nvimfocus.exe`（4608B，x86 winexe） | `D:\neovim\scripts\focus-or-launch.ps1` | `D:\neovim\build\nvimfocus.cs` | 走 `focus-or-launch.ps1` 内逻辑 |
-| **Neovide**（主用，新） | `D:\neovim\launchers\neovidefocus.exe`（5120B，x86 winexe） | `D:\neovim\scripts\focus-or-launch-neovide.ps1` | `D:\neovim\build\neovidefocus.cs` | `D:\neovim\run\focus-neovide.log` |
+| **nvim-qt**（qt 兜底，旧） | `D:\neovim\launchers\nvimfocus.exe`（9216B，x86 winexe，2026-12-27 重编译） | `D:\neovim\scripts\focus-or-launch.ps1` | `D:\neovim\build\nvimfocus.cs` | `D:\neovim\run\focus.log` |
+| **Neovide**（主用，新） | `D:\neovim\launchers\neovidefocus.exe`（8704B，x86 winexe，2026-12-27 重编译） | `D:\neovim\scripts\focus-or-launch-neovide.ps1` | `D:\neovim\build\neovidefocus.cs` | `D:\neovim\run\focus-neovide.log` |
 
-**exe 逻辑**：先找带主窗口的对应进程——存在则还原最小化、`BringWindowToTop`、合成 ALT 点击（`keybd_event 0x12` 下/上）提前景、`SetForegroundWindow`；不存在才回退跑下面的 ps1 冷启动。
+**exe 逻辑**：先找带主窗口的对应进程——存在则还原最小化、`BringWindowToTop`、合成 ALT 点击（`keybd_event 0x12` 下/上）提前景、`SetForegroundWindow`；不存在则由 **exe 自己**冷启动（2026-12-27 起，不再跳 PowerShell）：设 XDG 环境变量（只给子进程）、`wscript //B ime-check.vbs`（不等待）、直接 `Process.Start` 目标前端、后台起 `gui-window-fix.ps1`。
+
+**为什么改**：原来冷启动要经过 `powershell.exe`（冷启动 ~150ms）+ 脚本里 `Add-Type` 现编译 P/Invoke（~184ms），任务栏/HotKeyP 点一下到 neovide 出窗口实测 602–809ms；改成 C# 直做后实测 97–309ms 出进程、126–330ms 出窗口。旧 ps1 保留给 `nvim-qt.vbs`、`launch-focus.vbs` 等入口做兜底。
 
 **ps1 冷启动（Neovide 版）**：找不到窗口时设五个 XDG 变量、跑 `ime-check.vbs`、`Start-Process` `neovide.exe --neovim-bin D:\neovim\bin\nvim.exe`（工作目录 `D:\neovim\run`），再隐藏起 `gui-window-fix.ps1 neovide`。
 
@@ -398,6 +400,7 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
   - 非仓库/未挂载文件三类计数按 0 显示（常显）；真实改动数依赖 gitsigns 挂载后写字典。
 - Neovide 计数已确认正常：重启后状态栏显示新增/删除计数（实测 11 / 16），gitsigns 挂载、字典取数在 Neovide 侧工作正常；此前无头流程验证也通过。
 - GUI 外观需重启 Neovide/qt 窗口后目视确认。
+- **启动期状态栏占位（2026-12-27）**：lualine 是 `event = "VeryLazy"` 加载，在它接管之前 0.13 会用内置默认 statusline 渲染 alpha 首页缓冲（`buftype=nofile`+`modifiable=false`），窗口左下角闪出 `[Scratch] [-]`（1074–1470 ms，见工作记录 19:36 条）。已在 `config/options.lua` 的「界面」段加 `laststatus = 2, statusline = " ",` 先占一个空格；lualine 加载后照旧用 `%#lualine_transparent#` 覆盖。连拍 11 帧无任何文字，带文件启动状态栏显示正常（工作记录 19:44 条）。
 
 ### 7.6 中文输入法预编辑（拼音）（2026-12-19，Neovide 侧已接线，待目视验收）
 

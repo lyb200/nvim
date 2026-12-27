@@ -64,7 +64,9 @@ if ($LASTEXITCODE -ne 0) { $args += @("--qwindowgeometry", "960x1080") }
 # 开编辑器前检查一次输入法脚本（不在就静默拉起）。只在启动这一刻跑，不驻留。
 # 放在启动之前，保证窗口一出现脚本就已经在监听。
 if (Test-Path "$root\scripts\ime-check.vbs") {
-    Start-Process -FilePath "wscript.exe" -ArgumentList "//nologo", "//B", "$root\scripts\ime-check.vbs" -WindowStyle Hidden -Wait
+    # 2026-12-27：原来是 Start-Process ... -WindowStyle Hidden -Wait，实测这一行阻塞约 1050 ms
+    # （vbs 自身 15 ms），改成直接调用宿主，实测只多约 50 ms。
+    & wscript.exe //nologo //B "$root\scripts\ime-check.vbs" 2>&1 | Out-Null
 }
 
 Start-Process -FilePath $qtexe -ArgumentList $args -WorkingDirectory $root

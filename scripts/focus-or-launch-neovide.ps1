@@ -58,7 +58,10 @@ if (-not $nvimexe -or -not (Test-Path $nvimexe)) { $nvimexe = "$root\bin\nvim.ex
 
 # 开编辑器前检查一次输入法脚本（不在就静默拉起），只在启动这一刻跑，不驻留。
 if (Test-Path "$root\scripts\ime-check.vbs") {
-    Start-Process -FilePath "wscript.exe" -ArgumentList "//nologo", "//B", "$root\scripts\ime-check.vbs" -WindowStyle Hidden -Wait
+    # 2026-12-27：原来是 Start-Process ... -WindowStyle Hidden -Wait，实测这一行阻塞约 1050 ms。
+    # vbs 自身只跑 15 ms，贵的是"隐藏窗口 + 等待"这种调用形态（同一脚本实测：带 Hidden+Wait 1029 ms，
+    # 直接调用 17 ms）。改成直接调用宿主，顺便避开安全软件对"隐藏窗口脚本宿主"的拦截形态。
+    & wscript.exe //nologo //B "$root\scripts\ime-check.vbs" 2>&1 | Out-Null
 }
 
 Start-Process -FilePath "$root\neovide\neovide.exe" `

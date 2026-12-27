@@ -60,7 +60,23 @@ return {
 
       -- Rust 二进制已手动放到 target/release/libblink_cmp_fuzzy.dll（1.9MB，走 gh-proxy 下载）。
       -- prefer_rust：能用就用 Rust，加载失败自动回落到 Lua，不会因为缺二进制报错。
-      fuzzy = { implementation = "prefer_rust" },
+      --
+      -- 2026-12-27：把启动时的联网下载彻底关掉（prebuilt_binaries.download 默认 true）。
+      -- 上游逻辑是"只要它认为本地二进制与插件 tag 对不上，就下预编译包"，一旦判定失手，
+      -- 每次启动都往 GitHub 拉一次，国内不通 → 失败 → 回落 Lua，并在首页刷一行
+      -- "blink.cmp Downloading pre-built binary"，还会把版本标记写成 v0.0.0 自锁。
+      --
+      -- 上游认可"用户手动放二进制"的信号是 **version 文件不存在**（fuzzy/download/init.lua
+      -- 第 26-27 行）：文件缺失时只 pcall 加载本地 rust 库，成功就直接用，不联网。
+      -- 所以 target/release/ 下应只有 libblink_cmp_fuzzy.dll（+ 它的 .sha256 备查），
+      -- 版本标记留成 version.manual-backup 仅供人看，别用 version 这个名字。
+      -- 注意：download=false 时若 version 文件仍在且 tag 与插件 tag 不同，会把"有 version
+      -- 但校验/对不上"那条路径直接判成缺库（第 98 行排在 tag 比对之前），结果回落 Lua 并
+      -- 报 "No fuzzy matching library found!"——所以"关下载"和"留 version 文件"不能同时用。
+      fuzzy = {
+        implementation = "prefer_rust",
+        prebuilt_binaries = { download = false },
+      },
     })
   end,
 }
