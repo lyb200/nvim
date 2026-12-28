@@ -17,6 +17,56 @@ if vim.fn.has("nvim-0.10") == 0 then
   return
 end
 
+-- =====================================================================
+--  大文件启动期 matchparen 决策（2026-12-28 方案 B）
+--  vim-matchup 的 matchparen 组在插件加载时由
+--  autoload/matchup/matchparen.vim:13 读取 g:matchup_matchparen_enabled
+--  决定是否注册；运行期改 g 变量或 :NoMatchParen 都无法卸载已注册的
+--  autocmd。实测 1.8 MB / 14394 行 / 5593 处「汤」替换预览中，该组
+--  autocmd 与 TS 高亮是两层独立开销，单独贡献约 0.4–0.73 s。
+--  因此仅当本次启动的文件参数中有 ≥1 MB 或 ≥10000 行的大文件时，
+--  在 lazy 加载 matchup 之前关掉 matchparen 高亮注册；% 跳转、文本对象、
+--  四引擎与其余插件功能全部保留，小文件完全不受影响。
+--  阈值与 config/autocmds.lua 的 BigFile 块保持一致（两处同步维护）。
+-- =====================================================================
+do
+  local BIG_SIZE = 1024 * 1024
+  local BIG_LINES = 10000
+  local function is_big_arg(path)
+    local ok, st = pcall(vim.uv.fs_stat, path)
+    if not (ok and st and st.type == "file") then
+      return false
+    end
+    if st.size >= BIG_SIZE then
+      return true
+    end
+    local fh = vim.uv.fs_open(path, "r", 438)
+    if not fh then
+      return false
+    end
+    local lines = 0
+    while true do
+      local chunk = vim.uv.fs_read(fh, 65536)
+      if not chunk or #chunk == 0 then
+        break
+      end
+      local _, n = chunk:gsub("\n", "\n")
+      lines = lines + n
+      if lines >= BIG_LINES then
+        break
+      end
+    end
+    vim.uv.fs_close(fh)
+    return lines >= BIG_LINES
+  end
+  for i = 1, vim.fn.argc() do
+    if is_big_arg(vim.fn.argv(i)) then
+      vim.g.matchup_matchparen_enabled = 0
+      break
+    end
+  end
+end
+
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 

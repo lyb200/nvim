@@ -50,26 +50,66 @@ autocmd("VimEnter", {
 
 -- =====================================================================
 -- 大文件保护：保留语法高亮（观感优先），砍掉真正昂贵的功能
--- 阈值 7 MB 或 60000 行。注意：这里不再关闭软换行——
--- 用户要求任何文件打开都默认 wrap，覆盖 wrap 会让大笔记失去折行。
--- 2026-12-15 从 2MB/40000 提到 7MB/60000：用户要用新版编辑约 6MB 的笔记，
--- 2MB 闸门会让这类文件突然掉高亮。按实测 0.126 KB/行折算，7MB ≈ 56800 行，
--- 所以行数闸门同步提到 60000，否则行数会先触发。
+-- 阈值 1 MB 或 10000 行（2026-12-28 方案 B，原 7 MB / 60000 行）。
+-- 注意：这里不再关闭软换行——用户要求任何文件打开都默认 wrap，
+-- 覆盖 wrap 会让大笔记失去折行。
+-- 2026-12-15 曾从 2MB/40000 提到 7MB/60000 以便编辑约 6MB 的笔记；
+-- 2026-12-28 按替换预览实测（1.8 MB 样本在 TS 高亮下约 0.12–0.20 ms/匹配）
+-- 下调回 1MB/10000 行：命中后停 TS 并走 regex 语法兜底，颜色仍在，
+-- 同时消除命令行期 TS 重解析；与 init.lua 的启动期 matchparen 决策配套。
 -- =====================================================================
-local BIG_SIZE = 7 * 1024 * 1024
-local BIG_LINES = 60000
+local BIG_SIZE = 1 * 1024 * 1024
+local BIG_LINES = 10000
+
+local function is_big_buffer(buf)
+  local name = vim.api.nvim_buf_get_name(buf)
+  if name == "" then
+    return false, 0
+  end
+  local ok, stats = pcall(vim.uv.fs_stat, name)
+  local size = ok and stats and stats.size or 0
+  if size >= BIG_SIZE then
+    return true, size
+  end
+  if ok and stats and stats.type ~= "file" then
+    return false, size
+  end
+  local fh = vim.uv.fs_open(name, "r", 438)
+  if not fh then
+    return false, size
+  end
+  local lines = 0
+  while true do
+    local chunk = vim.uv.fs_read(fh, 65536)
+    if not chunk or #chunk == 0 then
+      break
+    end
+    local _, n = chunk:gsub("\n", "\n")
+    lines = lines + n
+    if lines >= BIG_LINES then
+      break
+    end
+  end
+  vim.uv.fs_close(fh)
+  return lines >= BIG_LINES, size
+end
 
 augroup("BigFile", { clear = true })
 autocmd({ "BufReadPre", "BufNewFile" }, {
   group = "BigFile",
   callback = function(args)
-    local ok, stats = pcall(vim.uv.fs_stat, vim.api.nvim_buf_get_name(args.buf))
-    local size = ok and stats and stats.size or 0
-    if size < BIG_SIZE then
+    local big, size = is_big_buffer(args.buf)
+    if not big then
       return
     end
     vim.b[args.buf].big_file = true
     vim.b[args.buf].big_file_size = size
+    -- 空窗口启动后再 :e 打开大文件时，这里仍是 matchup 加载前关停
+    -- matchparen 注册的最后时机；已在小文件会话中加载 matchup 的情况
+    -- 无法运行期卸载（方案 B 的已知边界）。
+    if vim.g.loaded_matchup == nil then
+      vim.g.matchup_matchparen_enabled = 0
+    end
   end,
 })
 
@@ -353,6 +393,68 @@ autocmd("FileType", {
       vim.wo.colorcolumn = ""
     else
       vim.wo.colorcolumn = "120"
+    end
+  end,
+})
+
+-- =====================================================================
+-- 大文件 :%s/ 替换预览提速：命令行输入期间临时挂起 treesitter 高亮
+-- 0.13 内建 markdown treesitter 高亮在 inccommand=split 替换预览期间会按
+-- 命中数增量重解析：1.8 MB / 14394 行 / 5593 处「汤」实测第二个 `/`
+-- 延迟约 708 ms（--clean），剥离 TS 高亮后仅 35–45 ms。
+-- 因此仅在命令行以范围起始（%、$、'、<、>、,、数字）且含 `s/` 时临时
+-- vim.treesitter.stop()，离开命令行再按挂起前的状态恢复：
+--   * 正常编辑期高亮完全保留，不关闭 inccommand 预览；
+--   * 只恢复挂起前确实开启 TS 高亮的 buffer，避免把 BigFile 已切换为
+--     regex 语法的大文件重新拉回 treesitter（见本文件 BigFile 块，
+--     2026-12-28 起阈值为 1 MB / 10000 行）。
+-- 配合 lua/plugins/tools.lua 的 matchup_treesitter_stopline = 60，
+-- 2026-12-28 真实配置实测 817–924 ms → 535–540 ms（约 −37~42%）。
+-- =====================================================================
+augroup("CmdlinePreviewHighlight", { clear = true })
+local suspended_ts = {}
+autocmd("CmdlineChanged", {
+  group = "CmdlinePreviewHighlight",
+  callback = function(args)
+    if vim.fn.getcmdtype() ~= ":" then
+      return
+    end
+    local buf = args.buf
+    if suspended_ts[buf] ~= nil then
+      return
+    end
+    local line = vim.fn.getcmdline()
+    local first = line:sub(1, 1)
+    local is_range = first == "%" or first == "$" or first == "'" or first == "<"
+      or first == ">" or first == "," or (first >= "0" and first <= "9")
+    if not (is_range and line:find("s/", 1, true)) then
+      return
+    end
+    local ok, active = pcall(function()
+      return vim.treesitter.highlighter.active[buf] ~= nil
+    end)
+    if not (ok and active) then
+      return
+    end
+    pcall(vim.treesitter.stop, buf)
+    suspended_ts[buf] = true
+  end,
+})
+autocmd("CmdlineLeave", {
+  group = "CmdlinePreviewHighlight",
+  callback = function(args)
+    local buf = args.buf
+    if not suspended_ts[buf] then
+      return
+    end
+    suspended_ts[buf] = nil
+    if vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].filetype ~= "" then
+      pcall(vim.treesitter.start, buf, vim.bo[buf].filetype)
+    end
+    for b in pairs(suspended_ts) do
+      if not vim.api.nvim_buf_is_valid(b) then
+        suspended_ts[b] = nil
+      end
     end
   end,
 })

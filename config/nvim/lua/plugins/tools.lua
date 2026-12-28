@@ -70,6 +70,11 @@ return {
     init = function()
       vim.g.matchup_matchparen_offscreen = { method = "popup" }
       vim.g.matchup_transmute_enabled = 0
+      -- 默认 400 会让 treesitter-matchup 在光标上下各解析 400 行；在 1.4 万行
+      -- markdown 笔记上，inccommand 替换预览切换窗口时触发 ~2.2 s 额外开销。
+      -- 60 行窗口已覆盖常见成对围栏/标签，实测把第二个 / 延迟从 ~3.2 s 降至 ~0.83 s，
+      -- 且保留 tree_sitter+classic 双引擎与 % 跳转功能。
+      vim.g.matchup_treesitter_stopline = 60
     end,
   },
 
