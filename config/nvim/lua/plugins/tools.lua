@@ -109,6 +109,21 @@ return {
     cmd = "StartupTime",
     config = function()
       vim.g.startuptime_tries = 10
+      -- 2026-12-28 实测：Windows 上插件原生的 jobstart{pty = 1} 跑不起来，
+      -- 报 E903 "Process failed to start: function not implemented"（0.13 内核
+      -- 也一样，不是版本低的问题）。改成 --input-file 模式：system() 同步跑一次
+      -- `nvim --headless --startuptime` 生成日志，再交给插件可视化，无 pty 依赖。
+      -- -i NONE 防止子进程退出时写坏用户的 shada / oldfiles。
+      -- 口径偏差：子进程是 headless、不读 shada，比插件原生子进程略快；
+      -- 且这是单次采样，不是多次取中位。
+      vim.api.nvim_create_user_command("StartupTime", function()
+        local log = vim.fn.tempname()
+        vim.fn.system({
+          vim.v.progpath, "--headless", "-i", "NONE",
+          "--startuptime", log, "-c", "qa!",
+        })
+        vim.fn["startuptime#StartupTime"]("", "--input-file", log)
+      end, { nargs = "*", bar = true })
     end,
   },
 }

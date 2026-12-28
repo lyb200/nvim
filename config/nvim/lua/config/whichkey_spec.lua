@@ -30,6 +30,9 @@ local act_n = {
   { "<leader>h", "<cmd>nohlsearch<cr>", "No hlsearch" },
   { "<leader>i", "<cmd>lua require('config.functions').toggle_ignorecase()<cr>", "切换忽略大小写（smartcase）" },
   { "<leader>o", "<cmd>TrimSpace<cr>", "Trim space" },
+  -- 启动耗时拆解屏（dstein64/vim-startuptime，tools.lua 里 cmd 懒加载）。
+  -- 用反斜杠前缀：<leader>m 已是 markdown 分组，不能再占。
+  { "\\m", "<cmd>StartupTime<cr>", "启动耗时" },
   { "<leader>/", '<cmd>lua require("Comment.api").toggle_current_linewise()<cr>', "Comment" },
   -- 关闭 buffer 走 sc（config/keymaps.lua 里已有），<leader>c 让给 \c 速查表，
   -- 两者原来是同一个键：\c 既被映射成 Bdelete，又被注册成「Ctrl keys」分组，
