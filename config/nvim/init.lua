@@ -1,5 +1,5 @@
 -- =====================================================================
---  Neovim 0.12 独立配置
+--  Neovim 0.13 独立配置
 --  位置：D:\neovim\config\nvim
 --  启动：D:\neovim\launchers\nvim.cmd
 --  与 C 盘旧配置（Neovim 0.9-dev）完全隔离，互不影响
@@ -83,7 +83,8 @@ require("config.lazy")
 require("config.workroot")  -- 首页 f/t 的搜索起点（启动器把 cwd 带到程序目录）
 require("config.keymaps")
 require("config.autocmds")
-require("config.warmup").setup()   -- 空闲期后台预载命令行补全引擎
+-- warmup 已于 2026-12-28 移除：预热路线 12-25 19:58 判定闭环无效，
+-- 强制预载 blink 反而抵消 event 懒加载（见工作记录该条与 README 启动耗时节）。
 require("config.cnpairs")   -- 中文标点配对/退格：独立于 nvim-autopairs，启动即注册
 
 -- 键位总表：映射在 init 阶段建好，提示在 which-key 加载后注册

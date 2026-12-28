@@ -97,4 +97,18 @@ return {
     cmd = { "Outline", "OutlineOpen" },
     opts = { symbols = { icons = {} }, outline_window = { width = 30, relative_width = true } },
   },
+
+  ---------------------------------------------------------------------
+  -- 启动耗时可视化（:StartupTime）：多次起内核 --startuptime 取中位，
+  -- 按脚本/插件拆解耗时。2026-12-28 应用户要求安装。
+  -- 注意口径：量的是「内核+配置完整加载」，不含 GUI 前端与启动器链路；
+  -- 任务栏/HotKeyP 真实入口的端到端测速仍以既有口径为准，两者互补。
+  ---------------------------------------------------------------------
+  {
+    "dstein64/vim-startuptime",
+    cmd = "StartupTime",
+    config = function()
+      vim.g.startuptime_tries = 10
+    end,
+  },
 }

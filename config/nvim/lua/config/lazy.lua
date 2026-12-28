@@ -1,4 +1,4 @@
--- lazy.nvim 引导：仅当缺失时才 clone（已由安装脚本预置到 D:\neovim\data\nvim\lazy）
+-- lazy.nvim 引导：仅当缺失时才 clone（已由安装脚本预置到 D:\neovim\data\nvim-data\lazy）
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 if not (vim.uv or vim.loop).fs_stat(lazypath) then
   vim.fn.system({

@@ -179,7 +179,9 @@ D:\neovim\
 注意 data 那行：Neovim 会在 `XDG_DATA_HOME` 后面自己加 `nvim-data`，所以插件目录是
 `D:\neovim\data\nvim-data\lazy`，不是 `D:\neovim\data\lazy`。手动拷东西别放错层。
 
-## 启动耗时（2026-12-23 复测，含 GUI 前端）
+## 启动耗时（2026-12-23 复测，含 GUI 前端；0.12.6 数字仅历史留档）
+
+> **2026-12-28 校准**：0.12.6 已弃用并于本日连同 `dist\0.12.6` 归档一并移除，本节 0.12.6 数字仅作历史留档，**不得作为版本回归判断依据**——12-28 同版本 headless 复测约 363.9 ms，与下表 140.6–146.0 ms 相差约 220 ms，属测量时点/环境差异（见工作记录 12-28 08:15/08:25 条口径说明）。当前内核 0.13.0 headless 完整加载约 370 ms（12-28 实测）。warmup 预热模块已移除（预热路线 12-25 19:58 判定闭环无效），blink 恢复纯 event 懒加载。
 
 **测量方法**：`nvim --headless --startuptime <log> -c "qa!"` 量"内核 + 配置完整加载"；
 GUI 侧用 `D:\neovim\archive\test\bench-params.ps1` 量"进程启动 → 出现窗口"（tWin）和"进程启动 → VimEnter"（tReady，配置加载完毕），各跑 3 轮取中位数。
@@ -394,6 +396,7 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 - `data\` 插件 / LSP 服务端 / 解析器 —— 首次启动 lazy 自动装插件；LSP 用 `:Mason` 或手动装到 `data\nvim-data\lsp_servers`。
 - `state\` `cache\` `run\` 会话、缓存、日志、运行时临时。
 - `archive\` 历史备份、测试产物、回滚副本（仅本机留档）。
+- `AGENTS.md` 本地 agent 规则（含本机路径与禁区约定，2026-12-26 用户决定不入库，经 `.git/info/exclude` 排除）——**克隆不会带回此文件**，新系统需从旧机单独拷贝；`build\perf\run-auto.ps1` 同理（本机性能采集台，绑本机路径）。
 
 **新系统还原步骤**
 1. 克隆仓库到 `D:\neovim`（路径需与启动器脚本内硬编码一致；换盘符需同步改 `launchers\` / `scripts\` 里的路径）。
