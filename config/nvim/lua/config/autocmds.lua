@@ -136,9 +136,16 @@ autocmd("BufWinEnter", {
     try(function() vim.wo.foldenable = true end)
     try(function() vim.bo[args.buf].spell = false end)
     -- synmaxcol 是 buffer-local，用 vim.wo 写会抛 E5113（被 pcall 吞掉 = 从未生效），必须用 vim.bo
-    -- 2026-12-27 从 160 提到 500：160 会把长引用/长行第 161 列之后的文字判为无高亮，
-    -- 与旧版（options.lua:90 synmaxcol=500）对齐
-    try(function() vim.bo[args.buf].synmaxcol = 500 end)
+    -- 2026-12-30 引用块后半截仍掉回正文色的根因就在这里：synmaxcol=500 表示第 501 个字节以后
+    -- 不再跑语法，而经方笔记的引用病历一条就 1100 字节量级（本仓实测最长引用行 1118、最长行 1635），
+    -- 后 600 多个字必然没有引用色。markdown 单独放到 20000：比实测最长行还大一个数量级，
+    -- 又仍留了上限，避免「一行几十万字节」的病态内容把语法拖慢。其他文件类型维持 500。
+    local smc = 500
+    local ft_now = vim.bo[args.buf].filetype
+    if ft_now == "markdown" or ft_now == "markdown.pandoc" then
+      smc = 20000
+    end
+    try(function() vim.bo[args.buf].synmaxcol = smc end)
     try(function() vim.wo.list = false end)
     -- 刻意不动 wrap：大笔记也要折行，否则阅读时得左右横移
     -- 大文件关掉 treesitter 增量解析，改走 regex 语法，滚动更跟手
@@ -456,5 +463,45 @@ autocmd("CmdlineLeave", {
         suspended_ts[b] = nil
       end
     end
+  end,
+})
+
+-- =====================================================================
+-- nvim-qt 退出兜底（2026-12-30）
+--
+-- 现象：新版 qt 前端（D:\neovim\nvim-qt）里按 Q 之后 nvim 已经退出，前端却只留一个
+-- 白色空框，任务管理器里能看到一个没有子进程的 nvim-qt.exe。
+--
+-- 实测结论：同一份 nvim-qt.exe（哈希、文件清单、Qt6 依赖、DPI 感知全部一致）
+-- 放在 C:\nvim\bin 里退出时会自己关窗；复制到 D:\neovim\nvim-qt、D:\...\qt-copy，
+-- 甚至 C:\nvim\bin 自己的子目录里，nvim 一退出就只剩白框，等 30 秒也不关。
+-- 注册表兼容性图层、AppCompat Store、渲染后端（software / desktop）、
+-- 同目录放不放 nvim.exe、nvim 版本（0.9 与 0.13）都排除了，根因没找到。
+--
+-- 兜底做法：退出前先查父进程的映像名，确认是 nvim-qt.exe 才给它发一次 WM_CLOSE
+-- （taskkill 不带 /F 就是 WM_CLOSE）。实测前置窗口在 4.4 秒左右干净退出、不留白框。
+-- 之所以在退出前同步发、而不是派个后台脚本等 nvim 死掉再收：实测派出去的游离进程
+-- 会跟着 nvim 一起被杀（前端把它挂在同一个作业里），所以只能趁 nvim 还没死动手。
+-- 顺序：先发关闭信号，nvim-qt 的关闭流程和 nvim 自身的退出互不阻塞，不会被拖住。
+-- 旧版（0.9 + C:\nvim\bin）本来自己会关窗，收到这个信号也只是提前走关闭流程。
+-- =====================================================================
+vim.api.nvim_create_autocmd("VimLeavePre", {
+  callback = function()
+    local ppid = vim.uv.os_getppid()
+    if not ppid or ppid <= 0 then
+      return
+    end
+    local probe = vim.fn.system({
+      "tasklist",
+      "/NH",
+      "/FI",
+      "PID eq " .. tostring(ppid),
+      "/FI",
+      "IMAGENAME eq nvim-qt.exe",
+    })
+    if type(probe) ~= "string" or not probe:lower():find("nvim%-qt%.exe") then
+      return -- 父进程不是 nvim-qt（终端、neovide、其它宿主），不动它
+    end
+    pcall(vim.fn.system, { "taskkill", "/PID", tostring(ppid) })
   end,
 })
