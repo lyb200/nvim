@@ -53,7 +53,26 @@ return {
       signature = { enabled = true },
 
       sources = {
-        default = { "lsp", "path", "snippets", "buffer" },
+        -- bufwords：自建的大缓冲区词索引源，只在 >=300 KB 的缓冲区里生效
+        -- （内置 buffer 源在那个体量下每次都要重扫整篇，20 万字节以上直接空表）
+        default = { "lsp", "path", "snippets", "buffer", "bufwords" },
+
+        providers = {
+          buffer = {
+            -- 内置源保持默认阈值：小/中型缓冲区它很快，大缓冲区交给 bufwords，
+            -- 两者按体积分工，不会重复parse同一篇大文件。
+            score_offset = -3,
+          },
+          bufwords = {
+            module = "config.bufwords",
+            name = "Buffer",
+            score_offset = -3,
+            -- 旧版 cmp-buffer 的 keyword_length 就是 3：敲满 3 个字符才给缓冲区词，
+            -- 省得刚敲一两个字母就被整篇词表糊一脸
+            min_keyword_length = 3,
+            opts = { min_bytes = 200000 },
+          },
+        },
       },
 
       snippets = { preset = "luasnip" },
