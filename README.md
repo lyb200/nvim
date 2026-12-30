@@ -1,9 +1,13 @@
 # D:\neovim —— Neovim 0.13 独立配置
 
-与 C 盘旧配置（`C:\Users\Sameul\AppData\Local\nvim`，Neovim 0.9-dev）**完全隔离**，
-两套可以同时存在、互不影响。旧的没动过，随时可以回退。
+内核 `NVIM v0.13.0`（`D:\neovim\bin\nvim.exe`），前端 Neovide 0.17.7 / nvim-qt 0.2.20。
+与 C 盘旧配置（`C:\Users\Sameul\AppData\Local\nvim`，Neovim `0.9.0-dev-289`）**完全隔离**，两套可以同时存在、互不影响；旧版也在独立维护，各有自己的 README。
 
 > **接手/新会话先读 `D:\neovim\docs\STATUS.md`**：当前状态、启动链路、输入法与输入指示器的分工、踩过的坑与未决事项都在那里。
+
+> **四份文档的分工**：`D:\neovim\README.md`（本文件）＝怎么用、目录、插件、键位、性能与回退；`docs\STATUS.md`＝现在是什么状态、未决事项；`docs\工作记录.md`＝每次实际操作与证据；`docs\改动守则.md`＝动手前后的自查清单。按惯例 README 放在仓根（GitHub 首页直接渲染），其余三份留在 `docs\`。
+
+> **署名约定（必须遵守）**：本文件与 `docs\` 下三份都由多个 agent 共同写，每个文件、每条记录都要标明作者（`豆包` 或 `WorkBuddy`）。参考某段内容时，先看作者再判断可信度与口径——两边的测量方法、术语和结论不一定一致。细则见 `docs\改动守则.md` 的「文档署名」一节。
 
 ## 怎么启动
 
@@ -21,10 +25,11 @@
 
 旧版内核 `C:\nvim\bin\nvim.exe`、旧配置 `C:\Users\Sameul\AppData\Local\nvim`，与新版完全隔离。桌面快捷方式 **`Neovim 0.9 旧版.lnk`** → `C:\nvim\start-nvim-old.vbs`：脚本在会话内删掉指向 `D:\neovim` 的五个 XDG 变量，让 0.9 走默认旧配置路径，再启动 `C:\nvim\bin\nvim-qt.exe --nvim C:\nvim\bin\nvim.exe`。启动器、图标、快捷方式都在 `C:\nvim\` 与桌面，不进本仓库。终端版手动开：先 `Remove-Item Env:XDG_CONFIG_HOME,Env:XDG_DATA_HOME,Env:XDG_STATE_HOME,Env:XDG_CACHE_HOME,Env:XDG_RUNTIME_DIR`，再 `& C:\nvim\bin\nvim.exe`。
 
-桌面 / 任务栏快捷方式：
+桌面 / 任务栏快捷方式（2026-12-30 实测的现状）：
 
-- `Neovim 0.12.lnk`（桌面）与任务栏 `neovide.lnk` → `D:\neovim\launchers\neovidefocus.exe`（主入口，无控制台）
-- `Neovim 0.12 终端.lnk` → `D:\neovim\launchers\nvim.cmd`（终端版）
+- 任务栏固定项：`neovide.lnk` → `D:\neovim\launchers\neovidefocus.exe`（主入口）；`nvim-qt.lnk` 与 `nvim-qt (2).lnk` → nvim-qt 路径
+- 桌面只剩 `Neovim 0.9 旧版.lnk`（→ `C:\nvim\start-nvim-old.vbs`），**没有**新版快捷方式；新版入口靠任务栏与 HotkeyP 热键
+- 桌面/任务栏的 `.lnk` 都不进仓库，新系统要自己重建（见「git 同步与新系统部署边界」）
 
 ## Neovide 与字体
 
@@ -113,6 +118,7 @@ Neovide 内部的键位（`options.lua` 末尾的 Neovide 段）：
 
 ```
 D:\neovim\
+├── README.md               ★ 本文件：怎么用、目录、插件、键位、性能与回退（仓根，GitHub 首页会直接渲染）
 ├── config\nvim\            ★ 配置文件全在这里（进 git）
 │   ├── init.lua
 │   ├── lua\config\         options / keymaps / autocmds / lazy / whichkey_spec
@@ -121,9 +127,9 @@ D:\neovim\
 │   ├── mkdp-theme.css      markdown-preview 浏览器预览主题覆盖（引用竖线/分割线灰色；表格横向占满规则）
 │   └── scripts\live-server.js
 ├── docs\                   ★ 交接文档（进 git）
-│   ├── README.md           本文件
 │   ├── STATUS.md           项目状态交接（新会话先读）
-│   └── 工作记录.md         跨领域操作日志（倒序置顶）
+│   ├── 改动守则.md         动手前/后的自查清单与文档署名规则
+│   └── 工作记录.md         跨领域操作日志（倒序置顶，每条标作者）
 ├── launchers\              外部可直接点到的入口（进 git）
 │   ├── neovidefocus.exe    Neovide 单实例聚焦/启动入口（桌面/任务栏/热键调它）
 │   ├── nvimfocus.exe       nvim-qt 单实例聚焦/启动入口（热键调它）
@@ -179,7 +185,90 @@ D:\neovim\
 注意 data 那行：Neovim 会在 `XDG_DATA_HOME` 后面自己加 `nvim-data`，所以插件目录是
 `D:\neovim\data\nvim-data\lazy`，不是 `D:\neovim\data\lazy`。手动拷东西别放错层。
 
-## 启动耗时（2026-12-23 复测，含 GUI 前端；0.12.6 数字仅历史留档）
+## 启动链路（`config\nvim\init.lua` 的实际顺序）
+
+| 顺序 | 做什么 | 注意 |
+|---|---|---|
+| 0 | 版本守卫：`has("nvim-0.10")==0` 就打一行红字说明并 `return` | 旧内核误加载本配置时会停在这里，不是崩 |
+| 1 | 大文件启动期决策：命令行文件 ≥1 MB 或 ≥10000 行时，先把 `g:matchup_matchparen_enabled` 设 0 | 阈值与 `config\autocmds.lua` 的 BigFile 块同步维护，改一处要改两处 |
+| 2 | `vim.g.mapleader` / `maplocalleader` 都设为空格 | 见「键位」 |
+| 3 | `config.options` | 选项、字体分前端两支、`background=dark` |
+| 4 | `config.colors` | deus 之上的色温/亮度微调，须在 lazy 加载配色之后仍生效 |
+| 5 | `config.markdown-heading.setup()` | 标题井号单独成组，必须在首个 markdown buffer 之前注入 |
+| 6 | `config.lazy` | lazy.nvim 引导、禁用内置插件、安装缺失插件 |
+| 7 | `config.workroot` | 首页 f/t 的搜索起点（启动器把 cwd 带到程序目录） |
+| 8 | `config.keymaps` → `config.autocmds` | 直键与自动命令 |
+| 9 | `config.cnpairs` | 中文标点配对/退格，独立于 nvim-autopairs，启动即注册 |
+| 10 | `config.whichkey_spec.maps()` | 映射在 init 阶段建好；`keys()` 等 which-key 加载后再注册提示 |
+| 11 | `config.mdtable` / `functions` / `livepreview` / `runner` / `markdown-list.setup()` / `markdown-color.setup()` | 都用 `pcall` 包着，哪个模块失败只告警、不中断加载 |
+| 12 | 启动留痕 + shada 保护 | 每次启动往 `D:\neovim\run\startup.log` 追加一行（argc、cwd、argv），便于分辨"带文件启动"还是"窗口本来没关"；命令行含 `--headless` 时 `shadafile=NONE`，防止一次性实例写坏 history/mark |
+
+**两条硬规矩**
+
+- **不要在 `init.lua` 里 `require` 插件本体**。一句 `require("blink.cmp")` 就能把 event 懒加载白做（实测能把 265 ms 全还回来），而且不会报错。
+- 新模块接进来用 `pcall` + `vim.notify` 告警，别让一个可选模块失败拖垮整套配置。
+
+## 插件与懒加载（lazy.nvim）
+
+- 锁文件 `config\nvim\lazy-lock.json` 记录 **70 个插件**（2026-12-30 实测）；插件实体在 `D:\neovim\data\nvim-data\lazy\`
+- 声明按用途拆成 10 个文件（`config\nvim\lua\plugins\`），配置逻辑在 `config\` 里，两边职责分开
+
+| 声明文件 | 主要内容 |
+|---|---|
+| `ui.lua` | `bufferline`、`lualine`、`alpha`、`which-key`、`indent-blankline`、`nvim-notify`、`fidget`、`navic`、`zen-mode`、`neoscroll`、`nvim-web-devicons`（+ 本地 `local\vim-deus` 配色） |
+| `editor.lua` | `flash`、`Comment`、`surround`、`dial`、`numb`、`colorizer`、`illuminate`、`vim-autopairs`、`gitsigns`、`neogit`、`fugitive`、`gitlinker`、`git-blame`、`todo-comments`、`trouble`、`spectre`、`bqf`、`NeoZoom`、`cinnamon` |
+| `files.lua` | `telescope` + file-browser / media-files / project / vim-bookmarks、`nvim-tree`、`project.nvim`、`persisted`、`toggleterm`、`vim-bookmarks`、`plenary`、`nvim-web-devicons` |
+| `lsp.lua` | `nvim-lspconfig`、`mason`、`conform`、`lsp_signature`、`nvim-cmp` + 4 个源、`LuaSnip`、`friendly-snippets` |
+| `blink.lua` | `blink.cmp`（补全后端，与 cmp 二选一，由 `config\cmp_backend.lua` 切） |
+| `treesitter.lua` | `nvim-treesitter`、`rainbow-delimiters`、`ts-context-commentstring`、`ts-autotag` |
+| `markdown.lua` | `markdown-preview`、`vim-table-mode`、`bullets.vim`、`render-markdown`（已停用）、`nvim-treesitter` |
+| `tools.lua` | `vim-matchup`、`outline`、`vim-startuptime`、`copilot.vim`（`InsertEnter` 触发）、`vim-translator`、`vim-bbye`、`numb`、`vim-repeat`、`vim-rhubarb` |
+| `harpoon.lua`、`ime.lua` | `harpoon`、`neov-ime`（输入法联动） |
+
+**内置插件禁用清单**（`config\lazy.lua` 的 `disabled_plugins`）：`gzip`、`tarPlugin`、`zip`、`tohtml`、`tutor`、`netrwPlugin`、`rplugin`、`osc52`、`dir`、`man`、`net`、`spellfile`、`matchit`。
+
+- 名单必须写 **0.13 运行时的实际文件名**：`tar` 匹配不到 `tarPlugin.vim`，写错等于没禁（`zip` 的文件名是 `zip.lua`，同理）。
+- `tohtml` 在 0.13 运行时已无对应文件，留着只是空条目，无害。
+- `matchit` 可以禁，因为 `vim-matchup` 已接管 `%` 配对；禁用后省掉 `opt/matchit` 与 `plugin/matchit` 两处 sourcing。
+
+**懒加载踩坑索引**：见「这类优化里踩过、别再踩的坑」。
+
+## 键位（一页看完）
+
+- `mapleader` 与 `maplocalleader` **都是空格**（`init.lua:70-71`）
+- `<Space>`、`s`、`\` 三个前缀都先映射成 `<Nop>`（`config\keymaps.lua:6-10`），which-key 才会把它们当"有子项的前缀"在按下时弹菜单
+- 键位总表在 `config\nvim\lua\config\whichkey_spec.lua`（约 24 KB），是从旧版三个 which-key 文件（约 700 行 v2 写法）迁来的；which-key v3 的 `register` 不再自动建映射，所以这里用 `vim.keymap.set` 显式建、`keys()` 只负责提示文案
+- `config\keymaps.lua` 另有 **91 处**直键（普通/可视/插入/终端模式）
+
+常用直键与代表项：
+
+| 键 | 作用 |
+|---|---|
+| `\m` | `:StartupTime` 启动耗时拆解屏（`\` 是速查表前缀） |
+| `\s` | 全文替换（可视模式只替换选区）；`\c` / `\a` / `\F` / `\h` 是按键/Alt/功能键/常用原生键速查表 |
+| `<Space>a` / `<Space>e` / `<Space>h` | 回首页 Alpha / 文件树 / 取消搜索高亮 |
+| `<Space>o` / `<Space>i` | 去行尾空白 / 切换忽略大小写 |
+| `<Space>/` / `<Space>z` / `<Space>P` | 注释当前行 / ZenMode / 项目列表 |
+| `;` ↔ `,` | 互换（`,` 才是 `:`） |
+| `j` / `k` | 折行时按屏幕行移动（带计数则按真实行） |
+| `Y`（可视） | 复制到系统剪贴板 |
+| `gx` | 用默认浏览器打开光标处链接/文件 |
+
+> 键位与旧版**逐条对齐**（迁移时把 Packer→lazy、hop→flash、symbols-outline→outline、renamer→LSP rename、vim-session→persisted 都换成了等价命令），所以两套可以混着用，不用重学。
+
+## 启动耗时
+
+### 当前基线（2026-12-30 实测，作者：豆包）
+
+| 口径 | 结果 |
+|---|---|
+| headless 完整加载（`--headless -i NONE --startuptime <log> -c "qa!"`，取末行 `--- NVIM STARTED ---`） | 133.7 / 129.5 / 131.5 ms，中位 **131.5 ms** |
+
+这一栏和下面历史章节里的 `tWin`/`tReady` 是两套口径（内核加载完 vs GUI 事件时间戳），不能直接相减比较。GUI 侧现状要用 `archive\test\bench-params.ps1` 重跑，本文件暂未更新。
+
+> 与 12-28 记录里"0.13 headless 完整加载约 370 ms"差约 240 ms。两次的完整命令行、是否带 `-i NONE`、当时插件与 shada 状态都没能逐项对齐，因此把这个差额记为**未解释**，两边的数字都保留原样，别用来做回归判断。
+
+### 历史留档：2026-12-23 复测（0.12.6 内核，含 GUI 前端）
 
 > **2026-12-28 校准**：0.12.6 已弃用并于本日连同 `dist\0.12.6` 归档一并移除，本节 0.12.6 数字仅作历史留档，**不得作为版本回归判断依据**——12-28 同版本 headless 复测约 363.9 ms，与下表 140.6–146.0 ms 相差约 220 ms，属测量时点/环境差异（见工作记录 12-28 08:15/08:25 条口径说明）。当前内核 0.13.0 headless 完整加载约 370 ms（12-28 实测）。warmup 预热模块已移除（预热路线 12-25 19:58 判定闭环无效），blink 恢复纯 event 懒加载。
 
@@ -215,10 +304,11 @@ GUI 侧用 `D:\neovim\archive\test\bench-params.ps1` 量"进程启动 → 出现
 - **headless 验懒加载要用 `feedkeys`**：`startinsert` 不触发，`mode` 还是 `n`，会误判成"没生效"。
 - **拆账要用 A/B 副本**：`--startuptime` 只记录 `sourcing`/`require`，插件 `config` 函数和 lazy 的 spec 求值不留痕迹（2026-12-18 有 240 ms 是"看不见"的），只能拷一份配置到 `archive\test\prof`、改 `XDG_CONFIG_HOME`、一次改一处来定位。
 
-## 实测性能（2026-12-13，本机）
+## 实测性能（2026-12-13，本机；历史留档）
 
 > 注意：这一节的新配置数字是用 `--cmd "qa!"` 测的，那个 `qa!` 在读配置**之前**就执行了，
-> 所以 48–56 ms 实际只是 nvim 内核启动，不含配置与插件。真实完整加载见上面 2026-12-18 那一节。
+> 所以 48–56 ms 实际只是 nvim 内核启动，不含配置与插件。真实完整加载见「启动耗时」的当前基线。
+> 表里的"新配置"指 0.12.6，该内核已移除，这些数字只用来对比当时的优化思路。
 
 测量方法：`nvim.exe --headless --startuptime <log> --cmd "qa!"`，读日志末行时间，各场景重复 3–4 次取范围。
 
@@ -384,7 +474,7 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 
 **进仓库（源码 / 配置 / 脚本 / 文档 / 字体）**
 - `config\nvim\` 全部配置
-- `docs\` 三份交接文档
+- `README.md`（仓根）与 `docs\` 三份交接文档
 - `launchers\` 外部入口（cmd / vbs / ahk / htk / ico；桩 exe 不进仓库，见下）
 - `scripts\` 内部辅助脚本
 - `build\` 聚焦桩 exe 的 C# 源码
