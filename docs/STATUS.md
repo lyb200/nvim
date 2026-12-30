@@ -1,9 +1,11 @@
 # D:\neovim 项目状态交接（STATUS）
 
 > **新会话请先读这个文件。** 它记录这套 Neovim + 输入法环境"现在是什么状态、为什么是这样、哪些是已证实的、哪些还没解决"。
-> 配套文档：`D:\neovim\docs\README.md`（安装、目录树、性能、回退、git 部署边界）。
+> 配套文档：`D:\neovim\README.md`（安装、目录树、插件与键位、性能、回退、git 部署边界；2026-12-30 从 `docs\` 移到仓根）。
 > 操作日志：`D:\neovim\docs\工作记录.md`（每次实际做了什么、结论与证据、遗留事项，按时间倒序）。
 > 最后更新：2026-12-28
+
+> **署名约定（用户 2026-12-30 要求，强制）**：`docs\` 下由多个 agent 共同维护，本文件与另三份文档一样，**每个新增小节或改动的段落都要标作者**（`豆包` 或 `WorkBuddy`）；引用别人写的内容要注明来源与「是否已复核」。未标作者的旧段落归属不可考，不要当既定事实。细则见 `docs\改动守则.md`「文档署名」。
 
 ---
 
@@ -522,7 +524,8 @@ while (-not ([System.Diagnostics.Process]::GetProcessesByName('neovide'))) { Sta
 背景：原根目录散落一批脚本 / 入口 / 文档，不便 git 同步与换新系统部署。2026-12-20 按类归置，根目录只留运行时目录与必要入口。
 
 **新目录归属**
-- `docs/`：README.md、STATUS.md、工作记录.md（三份交接文档集中于此）。
+- `README.md`（仓根，2026-12-30 从 `docs/` 移出，按惯例让 GitHub 首页直接渲染）。
+- `docs/`：STATUS.md、工作记录.md、改动守则.md（三份交接文档集中于此）。
 - `launchers/`：外部可直接点到的入口——两个聚焦桩 exe、`neovide.cmd`、`nvim.cmd`、`nvim-qt.cmd`/`nvim-qt.vbs`、`win-n.vbs`、`输入法.ahk`、`neovim.ico`。
 - `scripts/`：内部辅助 ps1/vbs/ahk（`focus-or-launch*`、`gui-window-fix`、`ime-check`、`ime-indicator-fix`、`launch-helper`、`launch-focus`、`install-plugins`、`shot`、`neovide-frame.ahk`、`.gitconfig-mirror`）。
 - `build/`：两个桩 exe 的 C# 源码 + lnk 备份。
