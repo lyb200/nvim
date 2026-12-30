@@ -34,7 +34,11 @@ require("lazy").setup({
       -- 重扫在 Windows 上约 15~25 ms）。改成 false 后 lazy 只做增量 prepend。
       reset = false,
       disabled_plugins = {
-        "gzip", "tar", "zip", "tohtml", "tutor", "netrwPlugin", "rplugin", "osc52",
+        -- 2026-12-30：修正 "tar" 命名错误（实际文件为 tarPlugin.vim，按去扩展名
+        -- 匹配，"tar" 匹配不到，导致 tarPlugin 一直被加载）。并补充配置中从未引用、
+        -- 与本清单既有意图一致的未用内置命令提供插件（:Tar/:Dir/:Man/:Net/:writespellfile）。
+        "gzip", "tarPlugin", "zip", "tohtml", "tutor", "netrwPlugin", "rplugin", "osc52",
+        "dir", "man", "net", "spellfile",
       },
     },
   },

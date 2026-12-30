@@ -4,7 +4,11 @@ return {
   ---------------------------------------------------------------------
   {
     "github/copilot.vim",
-    -- 启动即加载（对齐旧版）：否则第一次进插入模式前 `:Copilot` 命令不存在，报 E492。
+    -- 2026-12-30 改为延迟加载：init 里的 vim.g.copilot_* 仍在启动期设置，
+    -- 所以 :Copilot 命令（cmd 触发）与首次 InsertEnter 都能正确把插件载入，
+    -- 不会像 bare lazy 那样在进插入模式前报 E492。
+    event = "InsertEnter",
+    cmd = "Copilot",
     init = function()
       vim.g.copilot_no_tab_map = true
       vim.g.copilot_assume_mapped = true

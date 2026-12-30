@@ -1,8 +1,8 @@
 -- 语法解析：用 nvim-treesitter 的 main 分支（0.11+ 官方主线，Windows 下用 clang/gcc 编译）
 local ensure = {
-  "bash", "css", "html", "javascript", "json", "lua",
-  "markdown", "markdown_inline", "python", "query", "typescript",
-  "tsx", "vim", "vimdoc", "yaml",
+  "bash", "cpp", "css", "go", "html", "javascript", "json", "lua",
+  "markdown", "markdown_inline", "python", "query", "rust", "sql",
+  "toml", "typescript", "tsx", "vim", "vimdoc", "yaml",
 }
 
 return {
@@ -13,17 +13,23 @@ return {
     build = ":TSUpdate",
     config = function()
       -- 不在启动时联网安装：缺包只提示，需要时手动 :TSInstall <lang>
-      local missing = {}
-      for _, lang in ipairs(ensure) do
-        if not pcall(vim.treesitter.language.add, lang) then
-          missing[#missing + 1] = lang
+      -- 启动后 100ms 再查，避免首帧为 20 个语言各跑一次 runtime 文件扫描；
+      -- 判据用 parser/*.so（外装）或 *.dll（内核自带）的真实落盘，比
+      -- language.add() 准确——后者只说明查询已注册，不能证明 .so 已编译。
+      vim.defer_fn(function()
+        local missing = {}
+        for _, lang in ipairs(ensure) do
+          local so = vim.api.nvim_get_runtime_file("parser/" .. lang .. ".so", true)
+          local dll = vim.api.nvim_get_runtime_file("parser/" .. lang .. ".dll", true)
+          if #so == 0 and #dll == 0 then
+            missing[#missing + 1] = lang
+          end
         end
-      end
-      if #missing > 0 then
-        vim.schedule(function()
-          vim.notify("缺少语法解析器: " .. table.concat(missing, ", ") .. "\n执行 :TSInstall 安装（或等网络好些）", vim.log.levels.WARN)
-        end)
-      end
+        if #missing > 0 then
+          vim.notify("缺少语法解析器: " .. table.concat(missing, ", ")
+            .. "\n执行 :TSInstall 安装（或等网络好些）", vim.log.levels.WARN)
+        end
+      end, 100)
 
       vim.api.nvim_create_autocmd("FileType", {
         group = vim.api.nvim_create_augroup("TSHighlight", { clear = true }),

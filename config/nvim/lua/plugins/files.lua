@@ -152,9 +152,10 @@ return {
   ---------------------------------------------------------------------
   {
     "olimorris/persisted.nvim",
-    -- 启动即加载：下面的自动会话代码挂在这个 config 里，
-    -- 若按 cmd 懒加载，退出时钩子根本不存在。
-    lazy = false,
+    -- 2026-12-30 改为 VeryLazy（VimEnter 后自动加载，约省 3 ms 首帧开销）：
+    -- 按 cmd 懒加载会导致退出时钩子不存在；VeryLazy 在 VimEnter 后立即注册
+    -- VimLeavePre 与 Session* 命令，正常进入界面后退出前必然已就位。
+    event = "VeryLazy",
     config = function()
       -- 只留手动存档/读档（<leader>qs / <leader>ql），自动保存与自动恢复
       -- 由下面自建的逻辑负责 —— 插件自带的那套在「带文件参数启动」时

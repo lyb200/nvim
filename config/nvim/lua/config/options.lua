@@ -42,7 +42,11 @@ local options = {
   showmode = true,
   showcmd = true,
   ruler = true,
-  showtabline = 2,
+  -- 初始不画标签栏：bufferline.nvim 是 VeryLazy 加载，且本配置设了
+  -- always_show_bufferline = false（auto_toggle_bufferline 默认 true），
+  -- 它接管后会在 buffer 数 > 1 时自己把 showtabline 设回 2。
+  -- 若这里初始给 2，启动到 VeryLazy 之间会先闪出一条空白标签栏。
+  showtabline = 0,
   cmdheight = 1,
   -- 启动期状态栏占位：lualine 是 event = "VeryLazy" 加载，在它接管之前，0.13 会
   -- 用内置默认 statusline 渲染 alpha 首页缓冲（buftype=nofile + modifiable=false），
