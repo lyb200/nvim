@@ -373,8 +373,8 @@ return {
         relativenumber = false,
         signcolumn = "no",
         colorcolumn = "",
-        -- eob 必须是单个字符；Lua 里直接写空格，不能写 "\\ "（那是两个字符）
-        fillchars = "eob: ",
+        -- eob / lastline 必须是单个字符；Lua 里直接写空格，不能写 "\\ "（那是两个字符）
+        fillchars = "eob: ,lastline: ",
       }
       local alpha_opt_keys = {
         "wrap", "sidescrolloff", "scrolloff", "number",

@@ -37,9 +37,31 @@ require("lazy").setup({
         -- 2026-12-30：修正 "tar" 命名错误（实际文件为 tarPlugin.vim，按去扩展名
         -- 匹配，"tar" 匹配不到，导致 tarPlugin 一直被加载）。并补充配置中从未引用、
         -- 与本清单既有意图一致的未用内置命令提供插件（:Tar/:Dir/:Man/:Net/:writespellfile）。
+        -- 2026-12-30：已装 vim-matchup（BufReadPost 加载，接管 % 配对），
+        -- 内置 matchit.vim 多余；禁用后 runtime/plugin/matchit.vim 不再 packadd，
+        -- 省去 opt/matchit 与 plugin/matchit 两处 sourcing（约 2~4 ms）。
         "gzip", "tarPlugin", "zip", "tohtml", "tutor", "netrwPlugin", "rplugin", "osc52",
-        "dir", "man", "net", "spellfile",
+        "dir", "man", "net", "spellfile", "matchit",
       },
     },
   },
+})
+
+-- 2026-12-30：lazy.nvim 的 VeryLazy 挂在 UIEnter 之后，headless 无 UIEnter，
+-- 导致 persisted 等 VeryLazy 插件在脚本化场景不加载（会话钩子缺失）。
+-- 仅在无 UI 附着的 VimEnter 后补发 User VeryLazy；GUI 下 nvim_list_uis() 非空，
+-- 完全沿用 lazy.nvim 自己的 UIEnter 触发路径，不改变首屏时序。
+vim.api.nvim_create_autocmd("VimEnter", {
+  once = true,
+  callback = function()
+    vim.schedule(function()
+      if vim.g.did_very_lazy or #vim.api.nvim_list_uis() > 0 then
+        return
+      end
+      vim.g.did_very_lazy = true
+      require("lazy.core.util").track({ event = "VeryLazy" })
+      vim.api.nvim_exec_autocmds("User", { pattern = "VeryLazy", modeline = false })
+      require("lazy.core.util").track()
+    end)
+  end,
 })

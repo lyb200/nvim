@@ -160,7 +160,9 @@ vim.g.loaded_netrwPlugin = 1
 
 -- 注意：不能写成 opt.fillchars.eob = " "，vim.opt 对子选项的空格值会被丢弃，
 -- 整串赋值才会保留（实测前者读回 len=0，eob 仍回退成默认占位符）。
-vim.o.fillchars = "eob: "
+-- 2026-12-30：lastline 由默认 '@' 改为空格，真正去掉窗口末行截断的 "@@@"
+-- （不是靠 NonText 融背景遮盖）；折行末双宽字溢出的 '>' 属 drawline.c 硬编码，不受此项影响。
+vim.o.fillchars = "eob: ,lastline: "
 -- 带圈数字 ①-⑳（U+2460-2473）在内核里属 Ambiguous 宽度，默认只占 1 列；
 -- 回退宋体的全角字形被左右裁，外圈显示不全。这里显式按全角 2 列覆盖。
 vim.fn.setcellwidths({
