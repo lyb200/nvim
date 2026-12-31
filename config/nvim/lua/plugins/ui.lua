@@ -329,7 +329,7 @@ return {
         -- 改走 config/workroot.lua 算出的工作根。
         dashboard.button("f", icons.documents.Files .. "   Find file", "<cmd>lua require('config.workroot').find_files()<cr>"),
         dashboard.button("e", icons.ui.NewFile .. "   New file", "<cmd>enew<cr>"),
-        dashboard.button("p", icons.git.Repo .. "   Find project", "<cmd>lua require('telescope').extensions.projects.projects()<cr>"),
+        dashboard.button("p", icons.git.Repo .. "   Find project", "<cmd>lua require('config.picker').projects()<cr>"),
         dashboard.button("r", icons.ui.History .. "   Recent files", "<cmd>Telescope oldfiles<cr>"),
         dashboard.button("t", icons.ui.List .. "   Find text", "<cmd>lua require('config.workroot').live_grep()<cr>"),
         dashboard.button("c", icons.ui.Gear .. "   Config", "<cmd>e D:/neovim/config/nvim/init.lua<cr>"),
@@ -533,16 +533,42 @@ return {
   },
 
   ---------------------------------------------------------------------
-  -- 通知
+  -- 通知：snacks.notifier 实现（接口仍是 vim.notify，主配置不动）
+  -- 2026-12-31 替换已停滞的 rcarriga/nvim-notify（最后推送 2025-09-06）。
+  -- snacks 默认启用 12 个模块，这里仅留 notifier，其余逐个显式关闭，
+  -- 避免与 alpha / nvim-tree / ibl / neoscroll 及既有键位冲突。
   ---------------------------------------------------------------------
   {
-    "rcarriga/nvim-notify",
+    "folke/snacks.nvim",
     event = "VeryLazy",
-    config = function()
-      local notify = require("notify")
-      notify.setup({ stages = "fade_in_slide_out", timeout = 2000, max_width = 50 })
-      vim.notify = notify
-    end,
+    opts = {
+      bigfile = { enabled = false },
+      dashboard = { enabled = false },
+      explorer = { enabled = false },
+      indent = { enabled = false },
+      image = { enabled = false },
+      input = { enabled = false },
+      picker = { enabled = false },
+      quickfile = { enabled = false },
+      scope = { enabled = false },
+      scroll = { enabled = false },
+      statuscolumn = { enabled = false },
+      words = { enabled = false },
+      notifier = {
+        enabled = true,
+        timeout = 2000,
+        width = { min = 30, max = 50 },
+        style = "fancy",
+        -- 当前等宽字体不含 Nerd Font 私有码位，统一用纯文字标签避免豆腐块
+        icons = {
+          error = "[E] ",
+          warn = "[W] ",
+          info = "[I] ",
+          debug = "[D] ",
+          trace = "[T] ",
+        },
+      },
+    },
   },
 
   ---------------------------------------------------------------------

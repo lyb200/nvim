@@ -140,9 +140,9 @@ keymap("n", "sc", "<cmd>Bdelete!<CR>", vim.tbl_extend("force", opts, { desc = "D
 keymap("n", "<F2>", "<cmd>lua require('config.functions').rename_file()<cr>", { noremap = true, silent = true, desc = "Rename file" })
 keymap("i", "<F2>", "<cmd>lua require('config.functions').rename_file()<cr>", { noremap = true, silent = true, desc = "Rename file" })
 keymap("n", "<F3>", "<cmd>NvimTreeToggle<cr>", opts)
--- Telescope 一律走 lua 调用：:Telescope 命令在 lazy 懒加载下执行一次就会被清掉
-keymap("n", "<F4>", "<cmd>lua require('telescope.builtin').resume()<cr>", { noremap = true, silent = true, desc = "Telescope resume" })
-keymap("n", "<F6>", "<cmd>lua require('telescope.builtin').commands()<cr>", { noremap = true, silent = true, desc = "Telescope commands" })
+-- picker 一律走 config/picker.lua 适配层（不依赖 :Telescope / :FzfLua 命令）
+keymap("n", "<F4>", "<cmd>lua require('config.picker').resume()<cr>", { noremap = true, silent = true, desc = "Telescope resume" })
+keymap("n", "<F6>", "<cmd>lua require('config.picker').commands()<cr>", { noremap = true, silent = true, desc = "Telescope commands" })
 -- 旧版 <F5> 绑的是 :mode。查下来 :mode 在 Vim/Neovim 里是历史遗留的空命令
 -- （不报错、也没有任何输出，0.9 和 0.12 都是如此），旧版 which-key 给它写的描述
 -- 其实是 "refresh screen"。所以这里用真正能刷屏的 :redraw!，键位和意图都保住。
@@ -152,7 +152,7 @@ keymap("n", "<F5>", "<cmd>redraw!<cr>", { noremap = true, silent = true, desc = 
 keymap("n", "<F7>", "<cmd>Inspect<cr>", { noremap = true, silent = true, desc = "Inspect highlight" })
 keymap("n", "<F11>", "<cmd>lua vim.lsp.buf.references()<CR>", opts)
 keymap("n", "<F12>", "<cmd>lua vim.lsp.buf.definition()<CR>", opts)
-keymap("n", "<C-p>", "<cmd>lua require('telescope.builtin').find_files()<cr>", { noremap = true, silent = true, desc = "Telescope find_files" })
+keymap("n", "<C-p>", "<cmd>lua require('config.picker').find_files()<cr>", { noremap = true, silent = true, desc = "Telescope find_files" })
 keymap("n", "<C-t>", "<cmd>lua vim.lsp.buf.document_symbol()<cr>", opts)
 keymap("n", "<C-z>", "<cmd>ZenMode<cr>", opts)
 -- 打开光标下的链接：Windows 没有 $BROWSER，原来那版必然报"不是内部或外部命令"

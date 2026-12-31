@@ -13,13 +13,13 @@
 
 local M = {}
 
--- Telescope 的 picker 一律用 lua 调用，不用 <cmd>Telescope xxx<cr>。
--- 原因：telescope 靠 plugin/telescope.lua 建 :Telescope 命令，而 lazy 的 cmd 懒加载
--- 会在插件加载后把这个命令一起清掉 —— 实测第一次能用、第二次就 E492。
--- 走 require('telescope.builtin') 不依赖那条命令，随时可用。
-local function T(name)
-  return ('<cmd>lua require("telescope.builtin").%s()<cr>'):format(name)
+-- 所有 picker 走 config/picker.lua 适配层，不用 <cmd>Telescope / <cmd>FzfLua：
+-- 原因：插件靠 plugin/*.lua 建命令，lazy 的 cmd 懒加载会在加载后清掉命令 ——
+-- 实测第一次能用、第二次就 E492。走适配层不依赖那条命令，且两种后端键位一致。
+local function P(name, opts)
+  return ('<cmd>lua require("config.picker").%s(%s)<cr>'):format(name, opts or "")
 end
+local T = P
 
 -- ---------------------------------------------------------------- 普通模式动作
 -- 每项 { lhs, rhs, desc }
@@ -37,7 +37,7 @@ local act_n = {
   -- 关闭 buffer 走 sc（config/keymaps.lua 里已有），<leader>c 让给 \c 速查表，
   -- 两者原来是同一个键：\c 既被映射成 Bdelete，又被注册成「Ctrl keys」分组，
   -- 结果按下就关 buffer，那张表从来没显示过。
-  { "<leader>P", "<cmd>lua require('telescope').extensions.projects.projects()<cr>", "Projects" },
+  { "<leader>P", P("projects"), "Projects" },
   { "<leader>z", "<cmd>ZenMode<cr>", "Zen" },
   { "<leader>gy", '<cmd>lua require("gitlinker").get_buf_url()<cr>', "Gitlinker" },
   { "<leader>k", "K", "keywordprg" },
@@ -45,12 +45,13 @@ local act_n = {
   -- （映射定义在 plugins/harpoon.lua 的 keys 里，which-key 会自动读到 desc）。
   { "<leader>L", "L", "original L" },
 
-  -- f：Telescope 查找
-  { "<leader>ff", "<cmd>lua require('telescope.builtin').find_files(require('telescope.themes').get_dropdown{previewer = false})<cr>", "Find files" },
-  { "<leader>fb", "<cmd>lua require('telescope.builtin').buffers(require('telescope.themes').get_dropdown{previewer = false})<cr>", "Buffers" },
-  { "<leader>ft", '<cmd>lua require("telescope.builtin").live_grep(require("telescope.themes").get_ivy({}))<cr>', "Find Text" },
+  -- f：查找（telescope / fzf-lua 后端共用同一套键位与描述）
+  { "<leader>ff", P("find_files", "{ dropdown = true }"), "Find files" },
+  { "<leader>fb", P("buffers", "{ dropdown = true }"), "Buffers" },
+  { "<leader>ft", P("live_grep", "{ ivy = true }"), "Find Text" },
+  { "<leader>fg", P("live_grep"), "Live grep" },
   { "<leader>fh", T("help_tags"), "Help" },
-  { "<leader>fi", "<cmd>lua require('telescope').extensions.media_files.media_files()<cr>", "Media" },
+  { "<leader>fi", P("media_files"), "Media" },
   { "<leader>fl", T("resume"), "Last Search" },
   { "<leader>fM", T("man_pages"), "Man Pages" },
   { "<leader>fr", T("oldfiles"), "Recent File" },
@@ -175,7 +176,7 @@ local act_m = {
   { "mm", "<cmd>BookmarkToggle<cr>", "Toggle" },
   { "mj", "<cmd>BookmarkNext<cr>", "Next" },
   { "mk", "<cmd>BookmarkPrev<cr>", "Prev" },
-  { "ms", '<cmd>lua require("telescope").extensions.vim_bookmarks.all({ hide_filename = false, prompt_title = "bookmarks", shorten_path = false })<cr>', "Show" },
+  { "ms", P("vim_bookmarks"), "Show" },
   { "mx", "<cmd>BookmarkClearAll<cr>", "Clear All" },
 }
 

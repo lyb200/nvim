@@ -96,14 +96,14 @@ end
 function M.find_files(opts)
   opts = opts or {}
   opts.cwd = M.root()
-  require("telescope.builtin").find_files(opts)
+  require("config.picker").find_files(opts)
 end
 
 --- 首页 t：在该根目录下全文检索
 function M.live_grep(opts)
   opts = opts or {}
   opts.cwd = M.root()
-  require("telescope.builtin").live_grep(opts)
+  require("config.picker").live_grep(opts)
 end
 
 -- 记录工作目录：主动 :cd 过、或退出时停在真实目录上，就记下来

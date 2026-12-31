@@ -4,6 +4,9 @@ return {
   ---------------------------------------------------------------------
   {
     "nvim-telescope/telescope.nvim",
+    -- 2026-12-31：钉到最新正式 tag（v0.2.2，5255aa2），跟 0.12/0.13 弃用 API
+    -- 的修复同步，避免 master 提交在 plenary 归档期漂移。回退见备份目录。
+    version = "*",
     cmd = "Telescope",
     dependencies = {
       "nvim-lua/plenary.nvim",
@@ -38,7 +41,8 @@ return {
         },
         pickers = {
           find_files = { hidden = true },
-          live_grep = { additional_args = { "--hidden", "--glob=!.git/*" } },
+          -- live_grep 不再重复传 --hidden / --glob=!.git/*：
+          -- 上面的 vimgrep_arguments 已包含这两项，避免每次 rg 调用参数翻倍。
           buffers = { sort_mru = true, ignore_current_buffer = false },
         },
         extensions = {
@@ -53,9 +57,7 @@ return {
       pcall(telescope.load_extension, "file_browser")
       pcall(telescope.load_extension, "projects")
 
-      local builtin = require("telescope.builtin")
-      -- ff / fb / fr / fh 由 whichkey_spec.lua 统一建（带 dropdown 主题），这里只补 fg
-      vim.keymap.set("n", "<leader>fg", builtin.live_grep, { desc = "Live grep" })
+      -- 所有 picker 键位（含 <leader>fg）由 whichkey_spec.lua 经 config/picker.lua 统一建
     end,
   },
   {
@@ -143,7 +145,9 @@ return {
         silent_chdir = true,
         datapath = vim.fn.stdpath("data"),
       })
-      require("telescope").load_extension("projects")
+      if require("config.picker_backend") == "telescope" then
+        pcall(require("telescope").load_extension, "projects")
+      end
     end,
   },
 

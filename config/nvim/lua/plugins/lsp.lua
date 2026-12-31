@@ -285,23 +285,13 @@ return {
   },
 
   ---------------------------------------------------------------------
-  -- 签名提示
+  -- 签名提示（2026-12-31 收敛）：
+  -- 此前 blink.cmp 的 signature.enabled=true、原生 <C-s> 的
+  -- vim.lsp.buf.signature_help()、lsp_signature.nvim 三层并存，LspAttach
+  -- 阶段会多载一个插件并产生重复浮窗/虚线提示。现统一由 blink.cmp
+  -- 负责插入模式签名、原生 <C-s> 负责普通模式主动唤起，移除本插件。
+  -- 回退：还原 state\backup\20261231-2005\lsp.lua。
   ---------------------------------------------------------------------
-  {
-    "ray-x/lsp_signature.nvim",
-    event = "LspAttach",
-    opts = {
-      bind = true,
-      handler_opts = { border = "rounded" },
-      hint_enable = true,
-      hint_prefix = "  ",
-      max_width = 100,
-      max_height = 8,
-      floating_window = true,
-      timer_interval = 100,
-      toggle_key = "<M-x>",
-    },
-  },
 
   ---------------------------------------------------------------------
   -- 格式化（替代已归档的 null-ls）

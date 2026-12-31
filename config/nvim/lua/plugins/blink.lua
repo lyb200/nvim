@@ -25,8 +25,9 @@ return {
     require("blink.cmp").setup({
       -- 预设 + 按旧版 nvim-cmp 的习惯覆盖几处（旧版 user/cmp.lua 的映射）：
       --   <C-y>  旧版就是"唤出补全"（<C-Space> 当年是注释掉的），照搬
-      --   <C-k>  insert 模式里是"光标上移"（config/keymaps.lua:83），签名帮助已由
-      --          lsp_signature.nvim 负责，这里整个让位，不抢键
+      --   <C-k>  insert 模式里是"光标上移"（config/keymaps.lua:83），这里整个让位，不抢键；
+      --          签名帮助由本插件 signature.enabled=true 与普通模式原生 <C-s> 负责
+      --          （2026-12-31 已移除 lsp_signature.nvim，避免三层重复）
       --   <CR>   旧版是 confirm，这里用 accept
       --   <Tab>  先展开/跳 snippet，再选补全项。snippet_forward 是 blink 内置命令，
       --          自带守卫：补全弹窗可见时不展开（nvim 0.12 弹窗激活期间禁止改缓冲，
