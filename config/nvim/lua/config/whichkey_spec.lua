@@ -39,7 +39,7 @@ local act_n = {
   -- 结果按下就关 buffer，那张表从来没显示过。
   { "<leader>P", P("projects"), "Projects" },
   { "<leader>z", "<cmd>ZenMode<cr>", "Zen" },
-  { "<leader>gy", '<cmd>lua require("gitlinker").get_buf_url()<cr>', "Gitlinker" },
+  { "<leader>gy", '<cmd>lua require("config.gitlink").copy()<cr>', "Gitlinker" },
   { "<leader>k", "K", "keywordprg" },
   -- <leader>H 原来是提示「按 H 本身就是 H」，现在让给 harpoon 标记当前文件
   -- （映射定义在 plugins/harpoon.lua 的 keys 里，which-key 会自动读到 desc）。
@@ -118,6 +118,8 @@ local act_n = {
 -- ---------------------------------------------------------------- 可视模式动作
 local act_v = {
   { "<leader>/", '<esc><cmd>lua require("Comment.api").toggle_linewise_op(vim.fn.visualmode())<cr>', "Comment" },
+  -- 选区永久链接（先 <esc> 退出选择，让 '< '> 标记落定后再取范围）
+  { "<leader>gy", '<esc><cmd>lua require("config.gitlink").copy_visual()<cr>', "Gitlinker" },
   { "<leader>rs", "<esc><cmd>RunSnip<cr>", "Run range" },
   { "<leader>mr", "<cmd>RenumberSelection<cr>", "重排选区编号" },
   { "<leader>y", ":<c-u>GetSelection<cr>gv", "selected text in register" },

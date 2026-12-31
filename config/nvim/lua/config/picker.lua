@@ -2,9 +2,10 @@
 -- 主配置（whichkey_spec.lua / keymaps.lua / workroot.lua / ui.lua）只调用这里
 -- 暴露的逻辑动作；切换 NVIM_PICKER 时键位、which-key 描述均不变。
 --
--- 已知边界：projects / bookmarks 两个 telescope 扩展在 fzf 后端下仍走 telescope；
--- Windows 上 man_pages（fzf-lua 明确不支持）也回退 telescope（同样按需加载 plenary）。
--- 其余动作在 fzf 后端下不触碰 plenary。
+-- 后端隔离：
+--   telescope：默认后端，使用 telescope 及其扩展。
+--   fzf：全部走 fzf-lua 原生实现；projects / vim_bookmarks / Windows 上的
+--        man_pages 也不再回退 telescope，整条路径不加载 telescope 与 plenary。
 local M = {}
 local backend = require("config.picker_backend")
 
@@ -48,6 +49,75 @@ local function call_fzf(name, opts)
   return require("fzf-lua")[name](fzf_opts(name, opts))
 end
 
+-- fzf 原生实现：projects（替代 telescope 扩展 projects）。
+-- 只读取 project.nvim 自带的历史接口，不加载 telescope / plenary。
+local function fzf_projects()
+  ensure("project.nvim")
+  local history = require("project_nvim.utils.history")
+  -- 历史文件由 project.nvim 异步读取；若插件刚加载完尚未读完，这里补一次短等待。
+  if history.recent_projects == nil then
+    history.read_projects_from_history()
+    vim.wait(200, function() return history.recent_projects ~= nil end, 10)
+  end
+  local projects = history.get_recent_projects()
+  ensure("fzf-lua")
+  require("fzf-lua").fzf_exec(projects, {
+    prompt = "Projects> ",
+    actions = {
+      ["default"] = function(selected)
+        if selected[1] then
+          require("project_nvim.project").set_pwd(selected[1], "fzf")
+        end
+      end,
+    },
+  })
+end
+
+-- fzf 原生实现：vim_bookmarks（替代 telescope-vim-bookmarks 扩展）。
+-- 直接遍历 vim-bookmarks 全局书签表，不加载 telescope / plenary。
+local function fzf_vim_bookmarks()
+  ensure("vim-bookmarks")
+  local entries = {}
+  for _, file in ipairs(vim.fn["bm#all_files"]()) do
+    local path = tostring(file):gsub("\\", "/")
+    for _, line in ipairs(vim.fn["bm#all_lines"](file)) do
+      local bm = vim.fn["bm#get_bookmark_by_line"](file, line)
+      local text = bm.annotation ~= "" and ("Annotation: " .. bm.annotation)
+        or (bm.content ~= "" and bm.content or "(empty line)")
+      text = text:gsub("[\r\n]+", " ")
+      entries[#entries + 1] = ("%s:%d:%s"):format(path, tonumber(line), text)
+    end
+  end
+  if #entries == 0 then
+    vim.notify("No bookmarks!", vim.log.levels.INFO)
+    return
+  end
+  ensure("fzf-lua")
+  local actions = require("fzf-lua.actions")
+  require("fzf-lua").fzf_exec(entries, {
+    prompt = "Bookmarks> ",
+    previewer = "builtin",
+    actions = {
+      ["default"] = actions.file_edit_or_qf,
+    },
+  })
+end
+
+-- Windows 上 fzf-lua 的 manpages 会直接拒绝（"man is not supported on Windows."），
+-- 且 Windows 通常没有 man/apropos。这里用 fzf_exec 开空面板并给出提示，
+-- 与 telescope 侧的空结果语义一致，同时保持 fzf 路径不触碰 plenary。
+local function fzf_man_pages(opts)
+  ensure("fzf-lua")
+  local fzf = require("fzf-lua")
+  if vim.fn.has("win32") == 1 then
+    local o = fzf_opts("man_pages", opts)
+    o.prompt = "Man Pages> "
+    o.fzf_opts = { ["--header"] = "man/apropos not available on Windows: no man pages" }
+    return fzf.fzf_exec({}, o)
+  end
+  return fzf.manpages(fzf_opts("man_pages", opts))
+end
+
 -- 1:1 映射表：逻辑动作 -> { telescope, fzf_lua }
 local map = {
   find_files                     = { "builtin:find_files",  "files" },
@@ -74,10 +144,8 @@ local map = {
 for action, targets in pairs(map) do
   M[action] = function(opts)
     if backend == "fzf" then
-      -- fzf-lua 的 manpages 在 Windows 上不支持（直接提示后不开面板），
-      -- 与 projects / vim_bookmarks 相同策略：该动作按需回退 telescope。
-      if action == "man_pages" and vim.fn.has("win32") == 1 then
-        return call_telescope("builtin", "man_pages", opts or {})
+      if action == "man_pages" then
+        return fzf_man_pages(opts)
       end
       return call_fzf(targets[2], opts)
     end
@@ -96,16 +164,22 @@ for action, targets in pairs(map) do
   end
 end
 
--- telescope 专有扩展：fzf 后端下按需回退，保证键位不失效
+-- telescope 专属扩展：fzf 后端改为原生实现，不再回退 telescope。
 -- 注意：extensions.<扩展名>.<导出名>。projects 扩展来自 project.nvim（ahmedkhalf），
 -- 不是 telescope-project.nvim（后者扩展名为 project）。该扩展原本靠 :Telescope 命令的
 -- cmd 懒加载；现在直接调 Lua，必须先 ensure 对应插件，否则 require 不到扩展模块。
 function M.projects()
+  if backend == "fzf" then
+    return fzf_projects()
+  end
   ensure("project.nvim")
   return call_telescope("projects", "projects", {})
 end
 
 function M.vim_bookmarks(opts)
+  if backend == "fzf" then
+    return fzf_vim_bookmarks()
+  end
   ensure("telescope-vim-bookmarks.nvim")
   return call_telescope("vim_bookmarks", "vim_bookmarks", opts or {
     hide_filename = false, prompt_title = "bookmarks", shorten_path = false,

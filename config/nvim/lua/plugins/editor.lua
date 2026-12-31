@@ -201,12 +201,6 @@ return {
     end,
   },
   {
-    "ruifm/gitlinker.nvim",
-    event = "VeryLazy",
-    dependencies = "nvim-lua/plenary.nvim",
-    opts = { mappings = nil },
-  },
-  {
     "NeogitOrg/neogit",
     cmd = "Neogit",
     dependencies = { "nvim-lua/plenary.nvim", "sindrets/diffview.nvim" },
@@ -220,6 +214,9 @@ return {
   -- 报 E464 Ambiguous use of user-defined command。
   -- 另外 vim-rhubarb（GBrowse）本来就依赖 fugitive，属于必须补上的依赖。
   ---------------------------------------------------------------------
+  -- 另外 <leader>gy「复制永久链接」走本插件的 :GBrowse!（config/gitlink.lua 包装）：
+  -- 2026-12-31 移除 ruifm/gitlinker.nvim（停更且拖 plenary）。维护分支实测在本机
+  -- 不适用（ssh -ttG 把 github.com 解析成 ~/.ssh/config 里的 IP，默认路由不匹配）。
   {
     "tpope/vim-fugitive",
     url = "https://gh-proxy.com/https://github.com/tpope/vim-fugitive.git",

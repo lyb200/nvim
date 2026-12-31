@@ -210,13 +210,13 @@ D:\neovim\
 
 ## 插件与懒加载（lazy.nvim）
 
-- 锁文件 `config\nvim\lazy-lock.json` 记录 **70 个插件**（2026-12-30 实测）；插件实体在 `D:\neovim\data\nvim-data\lazy\`
+- 锁文件 `config\nvim\lazy-lock.json` 记录 **65 个插件**（2026-12-31 实测）；插件实体在 `D:\neovim\data\nvim-data\lazy\`
 - 声明按用途拆成 10 个文件（`config\nvim\lua\plugins\`），配置逻辑在 `config\` 里，两边职责分开
 
 | 声明文件 | 主要内容 |
 |---|---|
 | `ui.lua` | `bufferline`、`lualine`、`alpha`、`which-key`、`indent-blankline`、`nvim-notify`、`fidget`、`navic`、`zen-mode`、`neoscroll`、`nvim-web-devicons`（+ 本地 `local\vim-deus` 配色） |
-| `editor.lua` | `flash`、`Comment`、`surround`、`dial`、`numb`、`colorizer`、`illuminate`、`vim-autopairs`、`gitsigns`、`neogit`、`fugitive`、`gitlinker`、`git-blame`、`todo-comments`、`trouble`、`spectre`、`bqf`、`NeoZoom`、`cinnamon` |
+| `editor.lua` | `flash`、`Comment`、`surround`、`dial`、`numb`、`colorizer`、`illuminate`、`vim-autopairs`、`gitsigns`、`neogit`、`fugitive`（`<leader>gy` 走其 `:GBrowse!`）、`git-blame`、`todo-comments`、`trouble`、`spectre`、`bqf`、`NeoZoom`、`cinnamon` |
 | `files.lua` | `telescope` + file-browser / media-files / project / vim-bookmarks、`nvim-tree`、`project.nvim`、`persisted`、`toggleterm`、`vim-bookmarks`、`plenary`、`nvim-web-devicons` |
 | `lsp.lua` | `nvim-lspconfig`、`mason`、`conform`、`lsp_signature`、`nvim-cmp` + 4 个源、`LuaSnip`、`friendly-snippets` |
 | `blink.lua` | `blink.cmp`（补全后端，与 cmp 二选一，由 `config\cmp_backend.lua` 切） |
