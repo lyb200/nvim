@@ -13,7 +13,8 @@
 
 | 方式 | 命令 | 说明 |
 |---|---|---|
-| Neovide（推荐，桌面/任务栏/热键都指向它） | `D:\neovim\launchers\neovidefocus.exe` | 单实例 GUI 桩：已有窗口就置前，没有才冷启动；冷启动经 ps1 设 XDG 变量并传 `--neovim-bin D:\neovim\bin\nvim.exe` |
+| Neovide（桌面快捷方式与热键） | `D:\neovim\launchers\neovidefocus.exe` | 单实例 GUI 桩：已有窗口就置前，没有才冷启动；冷启动经 ps1 设 XDG 变量并传 `--neovim-bin D:\neovim\bin\nvim.exe` |
+| Neovide（任务栏固定项，另有说明见「任务栏固定项」） | `D:\neovim\neovide\neovide.exe --neovim-bin D:\neovim\launchers\nvim-xdg.exe` | 固定项直指真实窗口程序，任务栏才不会出现「固定项一个图标＋运行窗口一个图标」；五个 XDG 变量由 `nvim-xdg.exe` 在起内核前注入 |
 | 终端 | `D:\neovim\launchers\nvim.cmd` （或 `D:\neovim\launchers\nvim.cmd 文件路径`） | Windows Terminal 里跑 |
 | Neovide 底层包装脚本 | `D:\neovim\launchers\neovide.cmd` | 封装 4 个 XDG 变量 + PATH 前置 + `--neovim-bin`；手动终端调用走它，桌面/任务栏快捷方式不再直连它（避免 .cmd 控制台闪一下） |
 | 文件双击（.txt / .md / .vim） | `D:\neovim\launchers\neovide-file.vbs <文件>` | 注册表「打开方式」的命令就指它：设 5 个 XDG + `--no-multigrid --neovim-bin`，顺带起 ime-check 与 gui-window-fix，以文件参数开新窗口；无参数时转交 `neovidefocus.exe` |
@@ -26,9 +27,11 @@
 
 旧版内核 `C:\nvim\bin\nvim.exe`、旧配置 `C:\Users\Sameul\AppData\Local\nvim`，与新版完全隔离。桌面快捷方式 **`Neovim 0.9 旧版.lnk`** → `C:\nvim\start-nvim-old.vbs`：脚本在会话内删掉指向 `D:\neovim` 的五个 XDG 变量，让 0.9 走默认旧配置路径，再启动 `C:\nvim\bin\nvim-qt.exe --nvim C:\nvim\bin\nvim.exe`。启动器、图标、快捷方式都在 `C:\nvim\` 与桌面，不进本仓库。终端版手动开：先 `Remove-Item Env:XDG_CONFIG_HOME,Env:XDG_DATA_HOME,Env:XDG_STATE_HOME,Env:XDG_CACHE_HOME,Env:XDG_RUNTIME_DIR`，再 `& C:\nvim\bin\nvim.exe`。
 
-桌面 / 任务栏快捷方式（2026-12-30 实测的现状）：
+桌面 / 任务栏快捷方式（2027-01-01 17:30 修改后的现状）：
 
-- 任务栏固定项：`neovide.lnk` → `D:\neovim\launchers\neovidefocus.exe`（主入口）。`nvim-qt.lnk` 与 `nvim-qt (2).lnk` 两个 qt 固定项已随 qt 退役移除（2027-01-01，原件归档 `state\backup\20270101-1055\qt-retire\taskbar\`）
+- 任务栏固定项 `neovide.lnk` → `D:\neovim\neovide\neovide.exe`，参数 `--neovim-bin "D:\neovim\launchers\nvim-xdg.exe"`（原因见「任务栏固定项」）。**不再**指向 `neovidefocus.exe`——指向启动器会让任务栏把固定项和运行窗口当成两个应用，各占一个图标
+- 任务栏固定项 `nvim-qt.lnk` → `C:\nvim\bin\nvim-qt.exe`（旧版 0.9，裸启动；全局 XDG 已撤，它自己会落到 `%LOCALAPPDATA%\nvim` 那套旧配置）
+- `nvim-qt (2).lnk` 等 qt 固定项已随 qt 退役移除（2027-01-01，原件归档 `state\backup\20270101-1055\qt-retire\taskbar\`）
 - 桌面只剩 `Neovim 0.9 旧版.lnk`（→ `C:\nvim\start-nvim-old.vbs`），**没有**新版快捷方式；新版入口靠任务栏与 HotkeyP 热键
 - 桌面/任务栏的 `.lnk` 都不进仓库，新系统要自己重建（见「git 同步与新系统部署边界」）
 
@@ -132,7 +135,9 @@ D:\neovim\
 │   ├── 改动守则.md         动手前/后的自查清单与文档署名规则
 │   └── 工作记录.md         跨领域操作日志（倒序置顶，每条标作者）
 ├── launchers\              外部可直接点到的入口（进 git）
-│   ├── neovidefocus.exe    Neovide 单实例聚焦/启动入口（桌面/任务栏/热键调它）
+│   ├── neovidefocus.exe    Neovide 单实例聚焦/启动入口（桌面快捷方式与热键调它；任务栏固定项不调它，原因见「任务栏固定项」）
+│   ├── nvim-xdg.c          只做 XDG 注入与转交内核的极小封装源码（编译出 nvim-xdg.exe，供 Neovide 的 --neovim-bin 使用）
+│   ├── nvim-xdg.exe        上一行的编译产物（`.exe` 不进 git；重编命令见「新系统部署」）
 │   ├── neovide.cmd         Neovide 底层包装脚本（XDG 变量 + PATH + --neovim-bin）
 │   ├── neovide-file.vbs    Neovide 文件打开入口（.txt / .md / .vim 双击用，XDG + ime-check + gui-window-fix 齐套）
 │   ├── open-in-neovide.vbs 资源管理器右键「nvim(&n)」入口（注册表 *\shell\nvim 调它，静默转 neovide.cmd）
@@ -187,6 +192,30 @@ D:\neovim\
 
 注意 data 那行：Neovim 会在 `XDG_DATA_HOME` 后面自己加 `nvim-data`，所以插件目录是
 `D:\neovim\data\nvim-data\lazy`，不是 `D:\neovim\data\lazy`。手动拷东西别放错层。
+
+**这五个变量只在启动器的子进程里设，不要写进「用户环境变量」持久化**（2027-01-01 定）：
+所有入口（`neovidefocus.exe`、`focus-or-launch-neovide.ps1`、`neovide.cmd`、`nvim.cmd`、
+`neovide-file.vbs`、`open-in-neovide.vbs`）自己都会设。持久设置的害处是污染别的东西：
+旧版 0.9 内核一继承就会去读这里的配置、撞上 `init.lua` 的版本守卫；从旧版运行中的窗口
+右键「固定到任务栏」得到的快捷方式只指向裸 `nvim-qt.exe`，也会继承，于是每次固定都复现
+"需要 Neovim 0.10 以上，当前版本是 0.9.0"的红字。代价是：终端里裸跑
+`D:\neovim\bin\nvim.exe` 不再自动读本配置（会落到旧配置并被旧仓的反向守卫拦下），
+请改用 `launchers\nvim.cmd`。
+
+### 任务栏固定项（图标重复问题，2027-01-01 定案）
+
+**规律：任务栏固定项必须直接指向“真正创建窗口的那个 exe”，不能指向任何启动器/包装程序。** Windows 的任务栏分组看的是**窗口进程来自哪个可执行文件**，固定项上写的 `System.AppUserModel.ID` 属性在分组时不起作用（实测验证：给两个固定项写了与窗口 exe 同名的应用标识，重启资源管理器后仍是四个图标）。所以只要固定项指向 `neovidefocus.exe`、`nvim-old.exe` 这类包装，就一定会出现“固定项一个图标 + 运行窗口一个图标”的重复。
+
+两个版本的做法：
+
+| 版本 | 固定项目标 | 环境怎么来 |
+|---|---|---|
+| 新版 | `D:\neovim\neovide\neovide.exe` + `--neovim-bin "D:\neovim\launchers\nvim-xdg.exe"` | `nvim-xdg.exe` 在起内核前把五个 `XDG_*` 设进自己的环境，再原样带参数启动 `D:\neovim\bin\nvim.exe`（内核挂在作业对象上，Neovide 关窗时不留孤儿进程） |
+| 旧版 | `C:\nvim\bin\nvim-qt.exe`，无参数 | 全局 `XDG_*` 已撤，nvim-qt 找不到 `D:\neovim` 的变量，自然读 `%LOCALAPPDATA%\nvim` 那套旧配置 |
+
+代价（已与用户确认接受）：固定项不经启动器，「重复点击只聚焦已有窗口」这个自定义行为不存在了，替代它的是 Windows 原生行为——应用在运行时点固定项是激活现有窗口，要开新实例用右键菜单或中键。桌面快捷方式仍走 `neovidefocus.exe` / `start-nvim-old.vbs`，它们开的窗口会并进对应的固定项，不影响图标数量。
+
+改法留档：两个固定项原件在 `state\backup\20270101-1730\taskbar-pins\`。以后要改，用 `WScript.Shell` 的 `CreateShortcut(...).Save()` 直接改目标与参数，再重启资源管理器（改完不重启，任务栏仍按旧缓存显示）。
 
 ## 启动链路（`config\nvim\init.lua` 的实际顺序）
 
@@ -547,7 +576,7 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 **进仓库（源码 / 配置 / 脚本 / 文档 / 字体）**
 - `config\nvim\` 全部配置
 - `README.md`（仓根）与 `docs\` 三份交接文档
-- `launchers\` 外部入口（cmd / vbs / ahk / htk / ico；桩 exe 不进仓库，见下）
+- `launchers\` 外部入口（cmd / vbs / ahk / htk / ico / `nvim-xdg.c`；桩 exe 不进仓库，见下）
 - `scripts\` 内部辅助脚本
 - `build\` 聚焦桩 exe 的 C# 源码
 - `fonts\` 字体源文件
@@ -563,11 +592,13 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 **新系统还原步骤**
 1. 克隆仓库到 `D:\neovim`（路径需与启动器脚本内硬编码一致；换盘符需同步改 `launchers\` / `scripts\` 里的路径）。
 2. 下载 Neovim 0.13.0 内核解压到 `bin\`，Neovide 0.17.7 放到 `neovide\`，官方 runtime 放 `share\`；treesitter 解析器可由 nvim 重新编译到 `lib\`。
-3. 从 `build\` 源码重编译两个聚焦桩 exe 到 `launchers\`（桩 exe 不进仓库；用 .NET Framework 的 csc）：
+3. 从源码重编译三个桩 exe 到 `launchers\`（桩 exe 不进仓库）：
    ```
    C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /nologo /out:launchers\neovidefocus.exe build\neovidefocus.cs
    C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /nologo /out:launchers\nvimfocus.exe build\nvimfocus.cs
+   gcc -O2 -s -o launchers\nvim-xdg.exe launchers\nvim-xdg.c
    ```
+   第三行需要 MinGW 的 gcc（本机装在 chocolatey 的 `gcc`）；`nvim-xdg.exe` 是任务栏固定项注入 XDG 变量用的极小封装，缺了它新版固定项就起不来正确配置。
 4. 安装 `fonts\` 里的字体。
 5. 首次启动：lazy 自动装插件，`:Mason` 补 LSP 服务端。
 6. 注册表文件关联、桌面/任务栏快捷方式、启动项（输入法 ahk、指示器自检）不随仓库走，需在新系统重新建立；原始注册表导出在 `archive\rollback-1220\reg-orig\`，快捷方式原始副本在 `archive\rollback-1220\lnk-orig\`。
