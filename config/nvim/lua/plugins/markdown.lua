@@ -34,12 +34,15 @@ return {
   ---------------------------------------------------------------------
   {
     "sammaji/markdown-preview.nvim",
-    -- 2027-01-01（WorkBuddy）：锁定 v0.3.1（已装 commit 89c74770 即该 tag）。
+    -- 2027-01-01（WorkBuddy）：锁定 v0.3.2（commit 2e74c83a，安全更新——预览页
+    -- 移除 HTML/SVG 脚本与内联事件处理器、Mermaid 强制 strict，服务端修
+    -- serde_json 解析漏洞与 Tokio I/O 安全问题；官方 SHA256SUMS 校验通过）。
     -- 插件自带 build.lua，每次安装/更新都会联网下载服务端二进制，本机直连
     -- GitHub release 易超时；锁 tag 后 :Lazy update 不会无意触发构建，二进制
-    -- 已归档于 state/vendor/markdown-preview.nvim/v0.3.1/ 可按需离线恢复。
-    -- 升级：显式改 tag → :Lazy update → 跑 scripts/upgrade-check.ps1 核验。
-    tag = "v0.3.1",
+    -- 已归档于 state/vendor/markdown-preview.nvim/v0.3.2/ 可按需离线恢复
+    -- （v0.3.1 归档保留作回滚）。
+    -- 升级：显式改 tag → 经镜像下载 exe 校验入归档 → 跑 scripts/upgrade-check.ps1。
+    tag = "v0.3.2",
     cmd = { "MarkdownPreview", "MarkdownPreviewToggle", "MarkdownPreviewStop" },
     ft = { "markdown" },
     -- 不需要 build：插件自带 build.lua，lazy 会在安装/更新时自动跑

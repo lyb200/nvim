@@ -100,9 +100,9 @@ local act_n = {
   { "<leader>mx", "<cmd>ToggleCheckbox<cr>", "切换勾选框" },
 
   -- r：替换 / 运行
-  { "<leader>rp", "<cmd>lua require('spectre').open()<cr>", "Replace" },
-  { "<leader>rw", "<cmd>lua require('spectre').open_visual({select_word=true})<cr>", "Replace Word" },
-  { "<leader>rf", "<cmd>lua require('spectre').open_file_search()<cr>", "Replace Buffer" },
+  -- 2027-01-01（WorkBuddy）：rp/rw/rf 三项原绑 require('spectre')，随 nvim-spectre
+  -- 插件退役一并移除（P2-8 审计漏检：当时只搜了命令名 Spectre 未搜模块名 spectre）。
+  -- 需要跨文件交互式替换时用 :%s 或 <leader>fg（live_grep）。
   { "<leader>ru", "<cmd>CompileRun<cr>", "run code" },
   { "<leader>rS", "<cmd>RunSnip<cr>", "Run File" },
   { "<leader>rv", "<cmd>LivePreview<cr>", "Preview HTML/CSS" },

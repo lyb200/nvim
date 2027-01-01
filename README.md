@@ -1,6 +1,6 @@
 # D:\neovim —— Neovim 0.13 独立配置
 
-内核 `NVIM v0.13.0`（`D:\neovim\bin\nvim.exe`），前端 Neovide 0.17.7 / nvim-qt 0.2.20。
+内核 `NVIM v0.13.0`（`D:\neovim\bin\nvim.exe`），前端 Neovide 0.17.7（nvim-qt 0.2.20 已于 2027-01-01 退役，全套资产归档 `state\backup\20270101-1055\qt-retire\`，回滚见该目录）。
 与 C 盘旧配置（`C:\Users\Sameul\AppData\Local\nvim`，Neovim `0.9.0-dev-289`）**完全隔离**，两套可以同时存在、互不影响；旧版也在独立维护，各有自己的 README。
 
 > **接手/新会话先读 `D:\neovim\docs\STATUS.md`**：当前状态、启动链路、输入法与输入指示器的分工、踩过的坑与未决事项都在那里。
@@ -15,8 +15,9 @@
 |---|---|---|
 | Neovide（推荐，桌面/任务栏/热键都指向它） | `D:\neovim\launchers\neovidefocus.exe` | 单实例 GUI 桩：已有窗口就置前，没有才冷启动；冷启动经 ps1 设 XDG 变量并传 `--neovim-bin D:\neovim\bin\nvim.exe` |
 | 终端 | `D:\neovim\launchers\nvim.cmd` （或 `D:\neovim\launchers\nvim.cmd 文件路径`） | Windows Terminal 里跑 |
-| nvim-qt（旧式 GUI，备选） | `D:\neovim\launchers\nvimfocus.exe` | 单实例 GUI 桩：只聚焦**本版**窗口（按进程 exe 路径 / `--nvim` 目标认，旧版窗口不会被抢），冷启动用自己的 `D:\neovim\nvim-qt\nvim-qt.exe`；`nvim-qt.vbs` 仍是兜底 |
-| Neovide 底层包装脚本 | `D:\neovim\launchers\neovide.cmd` | 封装 4 个 XDG 变量 + PATH 前置 + `--neovim-bin`；注册表「打开方式」与手动终端调用走它，桌面/任务栏快捷方式不再直连它（避免 .cmd 控制台闪一下） |
+| Neovide 底层包装脚本 | `D:\neovim\launchers\neovide.cmd` | 封装 4 个 XDG 变量 + PATH 前置 + `--neovim-bin`；手动终端调用走它，桌面/任务栏快捷方式不再直连它（避免 .cmd 控制台闪一下） |
+| 文件双击（.txt / .md / .vim） | `D:\neovim\launchers\neovide-file.vbs <文件>` | 注册表「打开方式」的命令就指它：设 5 个 XDG + `--no-multigrid --neovim-bin`，顺带起 ime-check 与 gui-window-fix，以文件参数开新窗口；无参数时转交 `neovidefocus.exe` |
+| 资源管理器右键「nvim(&n)」 | `D:\neovim\launchers\open-in-neovide.vbs <文件>` | 注册表 `*\shell\nvim` 调它（HKCU 与 HKLM 双份），静默窗口调 `neovide.cmd`，五个 XDG + `--neovim-bin` 由 .cmd 负责 |
 | 直接用 nvim.exe | 必须先设 4 个 XDG 变量，见下面「路径」 | |
 
 三个 `.cmd` 都把 4 个 XDG 变量封装好了，双击 / 从命令行调用即可。
@@ -27,7 +28,7 @@
 
 桌面 / 任务栏快捷方式（2026-12-30 实测的现状）：
 
-- 任务栏固定项：`neovide.lnk` → `D:\neovim\launchers\neovidefocus.exe`（主入口）；`nvim-qt.lnk` 与 `nvim-qt (2).lnk` → nvim-qt 路径
+- 任务栏固定项：`neovide.lnk` → `D:\neovim\launchers\neovidefocus.exe`（主入口）。`nvim-qt.lnk` 与 `nvim-qt (2).lnk` 两个 qt 固定项已随 qt 退役移除（2027-01-01，原件归档 `state\backup\20270101-1055\qt-retire\taskbar\`）
 - 桌面只剩 `Neovim 0.9 旧版.lnk`（→ `C:\nvim\start-nvim-old.vbs`），**没有**新版快捷方式；新版入口靠任务栏与 HotkeyP 热键
 - 桌面/任务栏的 `.lnk` 都不进仓库，新系统要自己重建（见「git 同步与新系统部署边界」）
 
@@ -132,22 +133,21 @@ D:\neovim\
 │   └── 工作记录.md         跨领域操作日志（倒序置顶，每条标作者）
 ├── launchers\              外部可直接点到的入口（进 git）
 │   ├── neovidefocus.exe    Neovide 单实例聚焦/启动入口（桌面/任务栏/热键调它）
-│   ├── nvimfocus.exe       nvim-qt 单实例聚焦/启动入口（热键调它）
 │   ├── neovide.cmd         Neovide 底层包装脚本（XDG 变量 + PATH + --neovim-bin）
+│   ├── neovide-file.vbs    Neovide 文件打开入口（.txt / .md / .vim 双击用，XDG + ime-check + gui-window-fix 齐套）
+│   ├── open-in-neovide.vbs 资源管理器右键「nvim(&n)」入口（注册表 *\shell\nvim 调它，静默转 neovide.cmd）
+│   ├── txt-open-with-neovide.reg  .txt 关联切换用注册表脚本（双击应用；回滚值见同目录说明注释）
+│   ├── md-open-with-neovide.reg   .md 关联切换用注册表脚本（同上，改的是 Applications\neovide.exe 的命令）
 │   ├── nvim.cmd            终端启动器
-│   ├── nvim-qt.cmd         nvim-qt 批处理启动器
-│   ├── nvim-qt.vbs         nvim-qt 旧式 GUI 兜底启动器（wscript 无窗口，备选）
-│   ├── win-n.vbs           Win+N 薄包装，转交 nvimfocus.exe（与 exe 同目录）
 │   ├── 输入法.ahk          豆包输入法 + 编辑器配套脚本（AHK v2，启动项加载）
 │   ├── myHotKeyP.htk       HotkeyP 热键配置备份（本机绝对路径，新系统部署时按实际安装位置调整）
-│   └── neovim.ico          文件关联图标
+│   ├── neovim.ico          文件关联图标
+│   └── neovim-new.ico      备用图标
 ├── scripts\                内部辅助脚本（进 git）
 │   ├── focus-or-launch-neovide.ps1  Neovide 聚焦/冷启动回退
-│   ├── focus-or-launch.ps1           qt 聚焦/冷启动回退
 │   ├── gui-window-fix.ps1           窗口跑到屏幕外时的后台补救（正常自己退出）
 │   ├── ime-check.vbs                 开编辑器前拉起输入法脚本（不在就静默启动）
 │   ├── ime-indicator-fix.ps1/.vbs    输入指示器缺失时的登录自检（配合启动项）
-│   ├── launch-helper.vbs / launch-focus.vbs  nvim-qt.cmd 的无窗口后台助手
 │   ├── install-plugins.ps1   插件并行安装脚本（含镜像轮换）
 │   ├── config-check.ps1/.lua 配置自检（模块加载、markdown parser、高亮组、vendor 二进制哈希）
 │   ├── upgrade-check.ps1/.lua 升级后一键核验（锁一致性、固定版本、解析器、后端切换）
@@ -160,9 +160,9 @@ D:\neovim\
 │
 ├── bin\nvim.exe            Neovim 0.13.0 内核 + 工具 dll（活动目录，git 忽略）
 ├── neovide\neovide.exe     Neovide 0.17.7 图形前端 26 MB（二进制，git 忽略）
-├── nvim-qt\nvim-qt.exe     nvim-qt 0.2.20 + 它自己的 Qt6 运行库/插件（本版独立副本，git 忽略；
-│                          从 C:\nvim\bin 复制 exe + Qt6*.dll + libgcc/libstdc++/libwinpthread + 各插件目录，
-│                          45.7 MB、64 个文件。旧版仍用 C:\nvim\bin\nvim-qt.exe，两边从此互不影响）
+│                          （nvim-qt\ 45.7 MB 独立副本已于 2027-01-01 退役移出，
+│                           全套在 state\backup\20270101-1055\qt-retire\；旧版 0.9
+│                           仍用自己的 C:\nvim\bin\nvim-qt.exe，不受影响）
 ├── share\  lib\            官方 runtime 与 treesitter 解析器 dll（活动目录，git 忽略）
 ├── dist\                   内核版本归档（本地留档，git 忽略；见「内核版本切换」）
 │   ├── 0.13.0\{bin,share,lib}   当前活动版本快照
@@ -212,18 +212,18 @@ D:\neovim\
 
 ## 插件与懒加载（lazy.nvim）
 
-- 锁文件 `config\nvim\lazy-lock.json` 记录 **63 个插件**（2027-01-01 实测；相较 2026-12-31 移除闲置的 `telescope-file-browser.nvim`、`telescope-project.nvim`，并于 2027-01-01 整体停用 `render-markdown.nvim`——其渲染过的 buffer 会使大文件 inccommand 替换预览变慢约 6.8 倍）；插件实体在 `D:\neovim\data\nvim-data\lazy\`
+- 锁文件 `config\nvim\lazy-lock.json` 记录 **60 个插件**（2027-01-01 P2-8 实测；相较 2026-12-31 移除闲置的 `telescope-file-browser.nvim`、`telescope-project.nvim`，2027-01-01 整体停用 `render-markdown.nvim`——其渲染过的 buffer 会使大文件 inccommand 替换预览变慢约 6.8 倍，并于同日 P2-8 审计移除无键位入口的 `neogit`+`diffview.nvim`、`nvim-spectre`）；插件实体在 `D:\neovim\data\nvim-data\lazy\`
 - 声明按用途拆成 10 个文件（`config\nvim\lua\plugins\`），配置逻辑在 `config\` 里，两边职责分开
 
 | 声明文件 | 主要内容 |
 |---|---|
 | `ui.lua` | `bufferline`、`lualine`、`alpha`、`which-key`、`indent-blankline`、`snacks.nvim`（通知，替代 `nvim-notify`）、`fidget`、`navic`、`zen-mode`、`neoscroll`、`nvim-web-devicons`（+ 本地 `local\vim-deus` 配色） |
-| `editor.lua` | `flash`、`Comment`、`surround`、`dial`、`numb`、`colorizer`、`illuminate`、`vim-autopairs`、`gitsigns`、`neogit`、`fugitive`（`<leader>gy` 走其 `:GBrowse!`）、`git-blame`、`todo-comments`、`trouble`、`spectre`、`bqf`、`NeoZoom`、`cinnamon` |
+| `editor.lua` | `flash`、`Comment`、`surround`、`dial`、`numb`、`colorizer`、`illuminate`、`vim-autopairs`、`gitsigns`、`fugitive`（`<leader>gy` 走其 `:GBrowse!`）、`git-blame`、`todo-comments`、`trouble`、`bqf`、`NeoZoom`、`cinnamon`（禁用保留；`neogit`/`spectre` 已于 2027-01-01 P2-8 移除） |
 | `files.lua` | `telescope` + media-files / projects / vim-bookmarks、`nvim-tree`、`project.nvim`、`persisted`、`toggleterm`、`vim-bookmarks`、`plenary`、`nvim-web-devicons`（`telescope-file-browser.nvim`、`telescope-project.nvim` 于 2027-01-01 移除） |
 | `lsp.lua` | `nvim-lspconfig`、`mason`、`conform`、`nvim-cmp` + 5 个源（回退后端，默认 blink；切回前须先 `:Lazy install`，见「回退」）、`LuaSnip`、`friendly-snippets` |
 | `blink.lua` | `blink.cmp`（补全后端，与 cmp 二选一，由 `config\cmp_backend.lua` 切） |
 | `treesitter.lua` | `nvim-treesitter`、`rainbow-delimiters`、`ts-context-commentstring`、`ts-autotag` |
-| `markdown.lua` | `markdown-preview`（锁 tag `v0.3.1`）、`vim-table-mode`、`bullets.vim`、`nvim-treesitter` |
+| `markdown.lua` | `markdown-preview`（锁 tag `v0.3.2`）、`vim-table-mode`、`bullets.vim`、`nvim-treesitter` |
 | `tools.lua` | `vim-matchup`、`outline`、`vim-startuptime`、`copilot.vim`（`InsertEnter` 触发）、`vim-translator`、`vim-bbye`、`numb`、`vim-repeat`、`vim-rhubarb` |
 | `harpoon.lua`、`ime.lua` | `harpoon`（clone 地址走 `config\mirror.lua`）、`neov-ime`（锁 commit `d4e0304`，锁外归档；仅 Neovide 加载） |
 
@@ -242,7 +242,7 @@ D:\neovim\
 | 插件 | 固定方式 | 依据 |
 |---|---|---|
 | `blink.cmp` | spec `tag = "v1.10.2"` | main 已滚到依赖未发布的 v2；`target/release/libblink_cmp_fuzzy.dll` 是手动放置的非 git 产物 |
-| `markdown-preview.nvim` | spec `tag = "v0.3.1"` | 自带 `build.lua` 安装/更新时会联网下载服务端二进制，本机直连 release 易超时 |
+| `markdown-preview.nvim` | spec `tag = "v0.3.2"`（v0.3.2 安全更新，2027-01-01 升级） | 自带 `build.lua` 安装/更新时会联网下载服务端二进制，本机直连 release 易超时 |
 | `neov-ime.nvim` | spec `commit = "d4e0304…"`（锁外） | `cond` 仅 Neovide 为真，不进 `lazy-lock.json`，`:Lazy restore` 或新机部署不会安装它 |
 
 **非 git 二进制产物归档**：`state\vendor\`（`manifest.json` 记 SHA-256，`README.md` 记恢复步骤）保存 `libblink_cmp_fuzzy.dll`、`markdown-preview-win.exe` 的原始副本；`state\vendor\neov-ime.nvim\d4e0304\` 另存锁外插件整目录（含 `.git`）。运行期文件或归档副本缺失/哈希不符时，`config-check.ps1` 与 `upgrade-check.ps1` 都会报 FAIL。注意 `state\` 不进 git，这份归档仅本机留档：新系统部署请先从旧机拷贝 `state\vendor\`，否则按固定版本重新获取二进制。哈希清单另有**入库副本** `docs\vendor-manifest.json`（2027-01-01 补，作者：WorkBuddy）：`state\` 与 `archive\` 均被 git 忽略，磁盘损坏时已知良好版本的哈希基准会随之丢失，故在 git 跟踪的 `docs\` 留一份 byte 级一致快照随仓库推送；维护约定是改 `state\vendor\manifest.json` 后同步覆盖该副本，不一致时以 `state\` 版为准。
@@ -256,7 +256,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\neovim\scripts\upgrade-ch
 powershell -NoProfile -ExecutionPolicy Bypass -File D:\neovim\scripts\config-check.ps1
 ```
 
-- `upgrade-check.ps1`（`upgrade-check.lua`）共 11 项：内核 ≥ 0.13.0；启动期 `vim.deprecate` 弃用提示（配置自身来源 FAIL，仅第三方插件来源 WARN）；`lazy-lock.json` 63 项与 git HEAD 一致；锁外目录恰为 7 个（6 个 cmp 回退 + `neov-ime.nvim`）；三个固定版本断言；vendor 二进制哈希；treesitter 20 个 parser；picker 双后端切换；cmp 回退链。`XDG_STATE` 指向临时目录、跑完即删，不碰会话 `last.vim`。
+- `upgrade-check.ps1`（`upgrade-check.lua`）共 11 项：内核 ≥ 0.13.0；启动期 `vim.deprecate` 弃用提示（配置自身来源 FAIL，仅第三方插件来源 WARN）；`lazy-lock.json` 60 项与 git HEAD 一致；锁外目录恰为 7 个（6 个 cmp 回退 + `neov-ime.nvim`）；三个固定版本断言；vendor 二进制哈希；treesitter 20 个 parser；picker 双后端切换；cmp 回退链。`XDG_STATE` 指向临时目录、跑完即删，不碰会话 `last.vim`。
 - `config-check.ps1` 校验 16 个自定义模块加载、markdown parser、高亮组与 vendor 哈希。
 - **当前已知 WARN**：`bufferline.nvim` 启动期 61 次调用已弃用 API `vim.F.if_nil`（替代 `vim.nonnil`，Neovim 0.15 移除）；属插件上游问题，等其更新，不计入 FAIL。
 - `lazy\` 目录 70 个 = 锁文件 63 + cmp 回退 6 + `neov-ime.nvim` 1（`render-markdown.nvim` 已停用归档，不在 `lazy\` 内）。
@@ -447,7 +447,7 @@ pwsh -File D:\neovim\scripts\switch-nvim-version.ps1 0.12.6
 
 脚本流程：① 探测当前活动版本，先把活动目录归档到 `dist\<当前版本>`（若该版本目录尚缺，避免切走后无法回退）；② 把目标版本的 `bin\`、`share\` 镜像到活动目录；③ `lib\` 仅在目标版本带 lib 时镜像（见下条 ABI 注意）；④ `--version` 校验版本号。
 
-**内核路径收口（解耦）**：所有启动器（`nvim.cmd`、`nvim-qt.cmd`、`nvim-qt.vbs`、`neovide.cmd`、两个 focus ps1）与 `config/runner.lua` 一律先读环境变量 `NEOVIM_BIN`，缺省才回落 `D:\neovim\bin\nvim.exe`；脚本内其余路径由 `D:\neovim` 根目录推导。换内核二进制时活动目录位置不变，启动器无需改路径。
+**内核路径收口（解耦）**：所有启动器（`nvim.cmd`、`neovide.cmd`、`neovide-file.vbs`、`open-in-neovide.vbs`、`focus-or-launch-neovide.ps1`、`neovidefocus.exe` 桩）与 `config/runner.lua` 一律先读环境变量 `NEOVIM_BIN`，缺省才回落 `D:\neovim\bin\nvim.exe`；脚本内其余路径由 `D:\neovim` 根目录推导。换内核二进制时活动目录位置不变，启动器无需改路径。（qt 专属的 `nvim-qt.cmd`、`nvim-qt.vbs`、`focus-or-launch.ps1` 已于 2027-01-01 随 qt 退役，不在此列。）
 
 **ABI 绑定与升级后复核（重要）**
 
@@ -482,7 +482,7 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 
 ### 恢复非 git 二进制产物（state/vendor，作者：WorkBuddy，2027-01-01 补）
 
-- 台账 `state\vendor\manifest.json` 登记 `blink.cmp` v1.10.2 的 `libblink_cmp_fuzzy.dll` 与 `markdown-preview.nvim` v0.3.1 的 `markdown-preview-win.exe`（运行期路径、归档路径、SHA-256、还原提示），归档副本在 `state\vendor\<插件>\<版本>\`，说明见 `state\vendor\README.md`。
+- 台账 `state\vendor\manifest.json` 登记 `blink.cmp` v1.10.2 的 `libblink_cmp_fuzzy.dll` 与 `markdown-preview.nvim` v0.3.2 的 `markdown-preview-win.exe`（运行期路径、归档路径、SHA-256、还原提示），归档副本在 `state\vendor\<插件>\<版本>\`，说明见 `state\vendor\README.md`。
 - 运行期文件缺失或被清空时：先 `:Lazy install`（或 `scripts\install-plugins.ps1`）把插件仓库装回并切到固定 tag，再把归档副本复制回运行期路径，最后跑 `scripts\upgrade-check.ps1` 确认哈希通过。
 
 ### 手动恢复 neov-ime.nvim（锁外插件，作者：WorkBuddy，2027-01-01 补）
@@ -503,7 +503,7 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 - 第三方 lazy 插件源码里的改动（同样先备份；重要配置尽量落在 `config`，不要改插件源码）。
 
 **备份规则（沿用本项目既有惯例；2027-01-01 起落点调整）**
-- **文本配置 / 脚本**：改动前副本命名 `<原名>.bak-MMDD`（例：`options.lua.bak-1220`）；同一天同一文件改多次，加序号或字母后缀（`.bak-1220b`）。**2027-01-01 起（作者：WorkBuddy）不再留在原目录**，统一放 `state\backup\<日期>-<时刻>\`，避免混进配置目录干扰搜索与升级排障；历史遗留的 50 个 `.bak*`（原散在 `config\nvim` 各处，含 `plugins\` 11 个）已集中到 `state\backup\20270101-0948\bak-from-config\`（保留相对目录结构）。
+- **文本配置 / 脚本**：改动前副本命名 `<原名>.bak-MMDD`（例：`options.lua.bak-1220`）；同一天同一文件改多次，加序号或字母后缀（`.bak-1220b`）。**2027-01-01 起（作者：WorkBuddy）不再留在原目录**，统一放 `state\backup\<日期>-<时刻>\`，避免混进配置目录干扰搜索与升级排障；历史遗留的 50 个 `.bak*`（原散在 `config\nvim` 各处，含 `plugins\` 11 个）已集中到 `state\backup\20270101-0948\bak-from-config\`（保留相对目录结构）。`launchers\` 与 `scripts\` 下遗留的 10 个 `.bak*`（`neovide.cmd.bak-1223/1224b/1224c`、`neovidefocus.exe.bak-1227`、`nvim.cmd.bak-1224b`、`config-check.lua.bak-1225h`、`config-check.ps1.bak-1224b`、`focus-or-launch-neovide.ps1.bak-1223/1224b`、`marksman-check.ps1.bak-1224b`）也已于同日集中到 `state\backup\20270101-1120\bak-from-launchers-scripts\`（作者：豆包）。
 - **快捷方式 / exe / 注册表项 / 启动器**：归档到 `D:\neovim\archive\<类别>-MMDD\`（例：`archive\lnk-backup\lnk-1219\`），并在备注或工作记录里写清原始路径。
 - 备份必须是**改动前的原始内容**；覆盖旧文件前先确认已有备份，不拿改后版本当回滚副本。
 - **不删用户原有文件**；删除、覆盖、移动属高风险动作，需先说明并经确认。

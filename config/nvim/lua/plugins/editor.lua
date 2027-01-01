@@ -200,12 +200,11 @@ return {
       -- <leader>gl = Blame 在 whichkey_spec.lua，gb 留给 git_branches，不在这里抢
     end,
   },
-  {
-    "NeogitOrg/neogit",
-    cmd = "Neogit",
-    dependencies = { "nvim-lua/plenary.nvim", "sindrets/diffview.nvim" },
-    opts = { disable_hint = true, disable_context_highlighting = false, integrations = { diffview = true } },
-  },
+  -- 2027-01-01（作者：WorkBuddy，P2-8 精简审计）移除 NeogitOrg/neogit 与
+  -- sindrets/diffview.nvim（后者仅作前者依赖）：只有 :Neogit 手敲入口，无键位；
+  -- git 操作已由 fugitive(:Git / :GBrowse!)+gitsigns 覆盖。回滚：恢复本块 +
+  -- lazy-lock.json 两目录条目 + data/nvim-data/lazy 两目录（备份在
+  -- state/backup/20270101-1012/，editor.lua 与 lazy-lock.json 原文、lazy-dirs/）。
 
   ---------------------------------------------------------------------
   -- vim-fugitive：旧版一直装着，新版漏了，导致 :Git 命令不存在。
@@ -225,14 +224,11 @@ return {
   },
 
   ---------------------------------------------------------------------
-  -- 全局搜索替换
+  -- 全局搜索替换：2027-01-01（作者：WorkBuddy，P2-8 精简审计）移除
+  -- nvim-pack/nvim-spectre：只有 :Spectre 手敲入口，无键位；跨文件替换
+  -- 用内置 :%s 与 <leader>fg(live_grep) 已覆盖。回滚备份同上
+  -- （state/backup/20270101-1012/）。
   ---------------------------------------------------------------------
-  {
-    "nvim-pack/nvim-spectre",
-    cmd = "Spectre",
-    dependencies = "nvim-lua/plenary.nvim",
-    opts = { open_cmd = "noswapfile vnew" },
-  },
 
   ---------------------------------------------------------------------
   -- quickfix 增强
@@ -252,6 +248,8 @@ return {
     -- 平滑滚动已关闭：滚动/光标移动完全走 nvim 原生行为，零延迟、瞬间到位。
     -- 之前试过 4ms/3 行，但远距离跳转仍能看到光标在爬，干脆关掉。
     -- 想要回来就把 disabled 改回 false（参数见下）。
+    -- 2027-01-01（P2-8 审计，用户确认）保留插件但维持禁用：现有 disabled=true
+    -- 即「任何文件都不做动画」，比按文件大小禁用更彻底，大文件场景天然覆盖。
     opts = {
       disabled = true,
       keymaps = { basic = false, extra = false },

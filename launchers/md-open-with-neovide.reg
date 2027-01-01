@@ -1,0 +1,14 @@
+Windows Registry Editor Version 5.00
+
+; .md double-click -> neovide-file.vbs wrapper (author: WorkBuddy, 2027-01-01;
+; comments rewritten ASCII-only by Doubao 2027-01-01).
+; Background: .md uses UserChoice ProgId=Applications\neovide.exe whose open
+; command used to be the bare "D:\neovim\neovide\neovide.exe" "%1" - with no XDG
+; variables it fell back to the old AppData 0.9 config (same trap fixed 12-19).
+; The wrapper now sets XDG, fires ime-check and gui-window-fix.
+; Only this command default value is changed; UserChoice is untouched.
+; Rollback: set the default value back to "D:\neovim\neovide\neovide.exe" "%1"
+; Original value saved in D:\neovim\archive\test\md-assoc-backup-20270101.txt
+
+[HKEY_CURRENT_USER\Software\Classes\Applications\neovide.exe\shell\open\command]
+@="wscript.exe //nologo \"D:\\neovim\\launchers\\neovide-file.vbs\" \"%1\""

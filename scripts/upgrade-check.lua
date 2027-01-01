@@ -6,8 +6,10 @@
 --      来自本配置 → FAIL；仅来自第三方插件 → WARN（提示跟插件更新）；
 --   3) lazy-lock.json 与各插件目录 git HEAD 一致，且无未登记目录
 --      （例外：cmp 回退链 6 个 + 锁外 neov-ime.nvim，共 7 个）；
---   4) 固定版本断言：blink.cmp v1.10.2、markdown-preview.nvim v0.3.1、
---      neov-ime.nvim d4e0304（spec 声明与已装 HEAD 同时核对）；
+--   4) 固定版本断言：blink.cmp、markdown-preview.nvim 的期望 tag 从
+--      state/vendor/manifest.json 登记 version 读取（2027-01-01 起单一来源，
+--      升级只改 spec + manifest，不必改本脚本）；neov-ime.nvim d4e0304
+--      （spec 声明与已装 HEAD 同时核对）；
 --   5) state/vendor/manifest.json 登记的非 git 二进制产物：运行期与归档副本
 --      均存在且 SHA-256 一致；
 --   6) treesitter 解析器：plugins/treesitter.lua 的 ensure 清单全部可找到；
@@ -230,33 +232,58 @@ vim.defer_fn(function()
   end
 
   ---------------------------------------------------------------------
-  -- 4) 固定版本断言
+  -- 4) 固定版本断言（期望版本单一来源：state/vendor/manifest.json 台账。
+  --    2027-01-01 改造：原硬编码版本号在升级时漏同步导致误 FAIL，
+  --    现从 manifest items[].version 读取，升级只需改 spec + manifest）
   ---------------------------------------------------------------------
-  -- blink.cmp：tag v1.10.2
+  local manifest = nil
   do
+    local mpath = proj .. "/state/vendor/manifest.json"
+    local raw = read_file(mpath)
+    if raw then
+      local ok, data = pcall(vim.json.decode, raw)
+      if ok and type(data) == "table" and type(data.items) == "table" then
+        manifest = data
+      end
+    end
+  end
+  -- 取某插件在台账里登记的版本；manifest 缺失/未登记返回 nil（此时断言 FAIL）
+  local function pin_version(plugin)
+    if manifest then
+      for _, it in ipairs(manifest.items) do
+        if it.plugin == plugin and it.version then return it.version end
+      end
+    end
+    return nil
+  end
+
+  -- blink.cmp：tag 取 manifest 登记
+  do
+    local ver = pin_version("blink.cmp")
     local dir = lazy_dir .. "/blink.cmp"
     local tag, terr = git(dir, { "describe", "--tags", "--exact-match", "HEAD" })
     local spec = read_file(config_dir .. "/lua/plugins/blink.lua") or ""
-    local spec_ok = spec:find('tag = "v1.10.2"', 1, true) ~= nil
-    if tag == "v1.10.2" and spec_ok then
-      pass("pin blink.cmp", "HEAD tag v1.10.2; spec tag = v1.10.2")
+    local spec_ok = (ver ~= nil) and spec:find('tag = "' .. ver .. '"', 1, true) ~= nil or false
+    if ver and tag == ver and spec_ok then
+      pass("pin blink.cmp", "HEAD tag " .. ver .. "; spec tag = " .. ver)
     else
-      fail("pin blink.cmp", ("HEAD tag=%s; spec has tag v1.10.2=%s"):format(
-        tostring(tag or terr), tostring(spec_ok)))
+      fail("pin blink.cmp", ("expected=%s; HEAD tag=%s; spec has tag=%s"):format(
+        tostring(ver), tostring(tag or terr), tostring(spec_ok)))
     end
   end
 
-  -- markdown-preview.nvim：tag v0.3.1
+  -- markdown-preview.nvim：tag 取 manifest 登记
   do
+    local ver = pin_version("markdown-preview.nvim")
     local dir = lazy_dir .. "/markdown-preview.nvim"
     local tag, terr = git(dir, { "describe", "--tags", "--exact-match", "HEAD" })
     local spec = read_file(config_dir .. "/lua/plugins/markdown.lua") or ""
-    local spec_ok = spec:find('tag = "v0.3.1"', 1, true) ~= nil
-    if tag == "v0.3.1" and spec_ok then
-      pass("pin markdown-preview.nvim", "HEAD tag v0.3.1; spec tag = v0.3.1")
+    local spec_ok = (ver ~= nil) and spec:find('tag = "' .. ver .. '"', 1, true) ~= nil or false
+    if ver and tag == ver and spec_ok then
+      pass("pin markdown-preview.nvim", "HEAD tag " .. ver .. "; spec tag = " .. ver)
     else
-      fail("pin markdown-preview.nvim", ("HEAD tag=%s; spec has tag v0.3.1=%s"):format(
-        tostring(tag or terr), tostring(spec_ok)))
+      fail("pin markdown-preview.nvim", ("expected=%s; HEAD tag=%s; spec has tag=%s"):format(
+        tostring(ver), tostring(tag or terr), tostring(spec_ok)))
     end
   end
 
@@ -286,15 +313,7 @@ vim.defer_fn(function()
   -- 5) 非 git 二进制产物（state/vendor/manifest.json）
   ---------------------------------------------------------------------
   do
-    local mpath = proj .. "/state/vendor/manifest.json"
-    local raw = read_file(mpath)
-    local manifest = nil
-    if raw then
-      local ok, data = pcall(vim.json.decode, raw)
-      if ok and type(data) == "table" and type(data.items) == "table" then
-        manifest = data
-      end
-    end
+    -- manifest 已在 4) 段读取，此处直接复用
     if not manifest then
       fail("vendor binaries", "manifest missing/invalid: state/vendor/manifest.json")
     else

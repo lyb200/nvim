@@ -22,7 +22,6 @@ local app_prefixes = {
   "c:\\users\\sameul\\appdata\\local\\nvim-data",
   "d:\\neovim\\bin",
   "d:\\neovim\\launchers",
-  "d:\\neovim\\nvim-qt",
   "d:\\neovim\\neovide",
   "d:\\neovim\\data",
   "d:\\neovim\\state",

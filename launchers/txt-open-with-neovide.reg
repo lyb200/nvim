@@ -1,0 +1,14 @@
+Windows Registry Editor Version 5.00
+
+; .txt double-click -> Neovide chain (author: WorkBuddy, 2027-01-01; comments
+; rewritten ASCII-only by Doubao 2027-01-01 so regedit never guesses encoding).
+; Only rewrites the default value of
+;   HKCU\Software\Classes\Applications\nvim-qt.exe\shell\open\command
+; Does NOT touch FileExts\.txt\UserChoice (hash-protected; ProgId name unchanged,
+; so no change needed there).
+; Rollback: set the default value back to
+;   wscript.exe //nologo "D:\neovim\launchers\nvim-qt.vbs" "%1"
+; Original value saved in D:\neovim\archive\test\txt-assoc-backup-20270101.txt
+
+[HKEY_CURRENT_USER\Software\Classes\Applications\nvim-qt.exe\shell\open\command]
+@="wscript.exe //nologo \"D:\\neovim\\launchers\\neovide-file.vbs\" \"%1\""

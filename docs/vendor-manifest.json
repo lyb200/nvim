@@ -12,11 +12,11 @@
     },
     {
       "plugin": "markdown-preview.nvim",
-      "version": "v0.3.1",
+      "version": "v0.3.2",
       "runtime_path": "data/nvim-data/lazy/markdown-preview.nvim/app/bin/markdown-preview-win.exe",
-      "archive_path": "state/vendor/markdown-preview.nvim/v0.3.1/markdown-preview-win.exe",
-      "sha256": "1e17e4900030b322181dcde4bb454bf1cf2440428312466049710ccb206346f3",
-      "restore": "复制 archive_path 到 runtime_path；插件 build.lua 若清空 app/bin 可直接离线恢复"
+      "archive_path": "state/vendor/markdown-preview.nvim/v0.3.2/markdown-preview-win.exe",
+      "sha256": "36a6fc1f2e7c283b7b65fa8725656e5a8f8a05411a715adf32fe0b9439211ae5",
+      "restore": "复制 archive_path 到 runtime_path；插件 build.lua 若清空 app/bin 可直接离线恢复（v0.3.1 归档保留作回滚）"
     }
   ]
 }

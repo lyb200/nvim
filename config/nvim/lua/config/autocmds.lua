@@ -468,41 +468,7 @@ autocmd("CmdlineLeave", {
 })
 
 -- =====================================================================
--- nvim-qt 退出兜底（2026-12-30）
---
--- 现象：新版 qt 前端（D:\neovim\nvim-qt）里按 Q 之后 nvim 已经退出，前端却只留一个
--- 白色空框，任务管理器里能看到一个没有子进程的 nvim-qt.exe。
---
--- 实测结论：同一份 nvim-qt.exe（哈希、文件清单、Qt6 依赖、DPI 感知全部一致）
--- 放在 C:\nvim\bin 里退出时会自己关窗；复制到 D:\neovim\nvim-qt、D:\...\qt-copy，
--- 甚至 C:\nvim\bin 自己的子目录里，nvim 一退出就只剩白框，等 30 秒也不关。
--- 注册表兼容性图层、AppCompat Store、渲染后端（software / desktop）、
--- 同目录放不放 nvim.exe、nvim 版本（0.9 与 0.13）都排除了，根因没找到。
---
--- 兜底做法：退出前先查父进程的映像名，确认是 nvim-qt.exe 才给它发一次 WM_CLOSE
--- （taskkill 不带 /F 就是 WM_CLOSE）。实测前置窗口在 4.4 秒左右干净退出、不留白框。
--- 之所以在退出前同步发、而不是派个后台脚本等 nvim 死掉再收：实测派出去的游离进程
--- 会跟着 nvim 一起被杀（前端把它挂在同一个作业里），所以只能趁 nvim 还没死动手。
--- 顺序：先发关闭信号，nvim-qt 的关闭流程和 nvim 自身的退出互不阻塞，不会被拖住。
--- 旧版（0.9 + C:\nvim\bin）本来自己会关窗，收到这个信号也只是提前走关闭流程。
+-- nvim-qt 退出兜底：已于 2027-01-01 随 qt 前端退役整体移除（作者：WorkBuddy）。
+-- 原块为 VimLeavePre 里按父进程名识别 nvim-qt.exe 并补发 WM_CLOSE，防白框残留；
+-- qt 本体及原文已归档 state\backup\20270101-1055\qt-retire\，恢复时原样粘回即可。
 -- =====================================================================
-vim.api.nvim_create_autocmd("VimLeavePre", {
-  callback = function()
-    local ppid = vim.uv.os_getppid()
-    if not ppid or ppid <= 0 then
-      return
-    end
-    local probe = vim.fn.system({
-      "tasklist",
-      "/NH",
-      "/FI",
-      "PID eq " .. tostring(ppid),
-      "/FI",
-      "IMAGENAME eq nvim-qt.exe",
-    })
-    if type(probe) ~= "string" or not probe:lower():find("nvim%-qt%.exe") then
-      return -- 父进程不是 nvim-qt（终端、neovide、其它宿主），不动它
-    end
-    pcall(vim.fn.system, { "taskkill", "/PID", tostring(ppid) })
-  end,
-})
