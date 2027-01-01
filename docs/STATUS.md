@@ -98,20 +98,27 @@ $env:XDG_RUNTIME_DIR="D:\neovim\run"
 
 两套结构完全对称，只是目标进程名不同（`nvim-qt` / `neovide`）。**两个版本的 exe 对照，防止以后忘记：**
 
-| 前端 | 聚焦/启动 exe | 回退 ps1（仅 nvim-qt.vbs / launch-focus.vbs 等旧入口还用） | C# 源码 | 日志 |
+| 前端 | 聚焦/启动 exe | 回退 ps1（仅 nvim-qt.vbs / launch-focus.vbs 等旧入口还用） | 源码 | 日志 |
 |---|---|---|---|---|
 | **nvim-qt**（qt 兜底，旧） | `D:\neovim\launchers\nvimfocus.exe`（9216B，x86 winexe，2026-12-27 重编译） | `D:\neovim\scripts\focus-or-launch.ps1` | `D:\neovim\build\nvimfocus.cs` | `D:\neovim\run\focus.log` |
-| **Neovide**（主用，新） | `D:\neovim\launchers\neovidefocus.exe`（8704B，x86 winexe，2026-12-27 重编译） | `D:\neovim\scripts\focus-or-launch-neovide.ps1` | `D:\neovim\build\neovidefocus.cs` | `D:\neovim\run\focus-neovide.log` |
+| **Neovide**（主用，新） | `D:\neovim\launchers\neovidefocus.exe`（74302B，x86 winexe，2027-01-01 20:22 豆包重编译：C 版三态 + 环境变量名修正 + 日志编码修正 + 补回图标） | `D:\neovim\scripts\focus-or-launch-neovide.ps1` | `D:\neovim\build\neovidefocus.c` + `build\neovidefocus.rc`（当前生效）；`D:\neovim\build\neovidefocus.cs`（历史参考） | `D:\neovim\run\focus-neovide.log` |
 
-**exe 逻辑**：先找带主窗口的对应进程——存在则还原最小化、`BringWindowToTop`、合成 ALT 点击（`keybd_event 0x12` 下/上）提前景、`SetForegroundWindow`；不存在则由 **exe 自己**冷启动（2026-12-27 起，不再跳 PowerShell）：设 XDG 环境变量（只给子进程）、`wscript //B ime-check.vbs`（不等待）、直接 `Process.Start` 目标前端、后台起 `gui-window-fix.ps1`。
+**exe 逻辑**：先按进程名 `neovide` 找进程，再 **`EnumWindows` 自己枚举该进程的顶层窗口**——跳过 `Winit Thread Event Target`（winit 的线程事件窗口：无标题、始终可见、无所有者，正是 2027-01-01 那次“最小化后唤不回”的元凶）、`*IME` 类、无标题或无 `WS_CAPTION` 的窗口，只认带标题的真窗口；存在则**三态切换**——若已是前台且未最小化则 `SW_MINIMIZE`（2027-01-01 20:15 补，使 Win+N 与 Win+B 一致），否则还原最小化（`SW_RESTORE`，否则 `SW_SHOW`）、`BringWindowToTop`、合成 ALT 点击（`keybd_event 0x12` 下/上）提前景、`SetForegroundWindow`，被拒时回落 `SwitchToThisWindow`；不存在则由 **exe 自己**冷启动（2026-12-27 起，不再跳 PowerShell）：设 XDG 环境变量（只给子进程）、`wscript //B ime-check.vbs`（不等待）、直接 `CreateProcess` 目标前端、后台起 `gui-window-fix.ps1`。
 
 **为什么改**：原来冷启动要经过 `powershell.exe`（冷启动 ~150ms）+ 脚本里 `Add-Type` 现编译 P/Invoke（~184ms），任务栏/HotKeyP 点一下到 neovide 出窗口实测 602–809ms；改成 C# 直做后实测 97–309ms 出进程、126–330ms 出窗口。旧 ps1 保留给 `nvim-qt.vbs`、`launch-focus.vbs` 等入口做兜底。
 
 **ps1 冷启动（Neovide 版）**：找不到窗口时设五个 XDG 变量、跑 `ime-check.vbs`、`Start-Process` `neovide.exe --neovim-bin D:\neovim\bin\nvim.exe`（工作目录 `D:\neovim\run`），再隐藏起 `gui-window-fix.ps1 neovide`。
 
-**编译命令**（改源码后重编译）：`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:x86 /out:<out.exe> <source.cs>`，仅依赖 mscorlib。
+**编译命令**（改源码后重编译）：Neovide 桩当前用 MinGW C 源码 `build\neovidefocus.c` + 图标资源 `build\neovidefocus.rc`（内容仅 `1 ICON "neovidefocus.ico"`），两步：
 
-**HotkeyP 配置**：文件 `N:\tools\myHotKeyP.htk`（HotkeyP 文本配置，UTF-8 无 BOM；运行中由进程维护，勿手改热键码块行）。该 htk 已备份入库 `D:\neovim\launchers\myHotKeyP.htk`（SHA256 与源一致）。2026-12-20 磁盘实测：两条 `neovidefocus.exe` 条目目标实际为 `D:\neovim\neovide\neovide.exe`（Neovide 本体裸入口），并非单实例桩；正确单实例入口应为 `D:\neovim\launchers\neovidefocus.exe`（已有窗口聚焦，无窗口经 `focus-or-launch-neovide.ps1` 设 XDG + 新内核冷启动）。裸本体缺四个 XDG 环境变量，会回退 AppData 旧配置（见 7.6 坑）；`NEOVIM_BIN` 只兜底内核、不补 XDG。旧记录里的裸 `nvim-qt.exe` 热键条目已不存在。
+```
+windres -i build\neovidefocus.rc -o build\neovidefocus_res.o
+gcc -municode -mwindows -O2 -Wall -o launchers\neovidefocus.exe build\neovidefocus.c build\neovidefocus_res.o
+```
+
+（MinGW 在 `C:\ProgramData\chocolatey\bin\gcc.exe`／`windres.exe`；两步均零警告，产物带 `.rsrc` 图标段。**不带 `.rc` 编出来的 exe 没有图标**——2027-01-01 20:15 那版就漏了，20:22 由豆包补回。原 C# 版 `build\neovidefocus.cs` 与 `csc.exe /target:winexe /nologo /optimize+ /platform:x86 /win32icon:<icon> /out:<out.exe> <source.cs>` 只作历史参考，本环境 csc 调用被安全策略拦截。）
+
+**HotkeyP 配置**：文件 `N:\tools\myHotKeyP.htk`（HotkeyP 文本配置，UTF-8 无 BOM；运行中由进程维护，勿手改热键码块行）。**行块结构（2027-01-01 豆包核对，此前读错过）**：首行 `hotKeys7 <条目数> 1`，之后每个条目是**六行一组**——名称、命令、三个空参数行、热键码行；**热键码行属于上面那一组**，不是下一组。热键码行形如 `<扫描码<<16|1> <虚拟键值> 8 0 1 0 -1 0 0`，第三段的 `8`＝Win 修饰键（MOD_WIN），故本表全部是 Win+字母/空格。该 htk 已备份入库 `D:\neovim\launchers\myHotKeyP.htk`（SHA256 与源一致）。2026-12-20 磁盘实测：两条 `neovidefocus.exe` 条目目标实际为 `D:\neovim\neovide\neovide.exe`（Neovide 本体裸入口），并非单实例桩；正确单实例入口应为 `D:\neovim\launchers\neovidefocus.exe`（已有窗口聚焦，无窗口经 `focus-or-launch-neovide.ps1` 设 XDG + 新内核冷启动）。裸本体缺四个 XDG 环境变量，会回退 AppData 旧配置（见 7.6 坑）；`NEOVIM_BIN` 只兜底内核、不补 XDG。旧记录里的裸 `nvim-qt.exe` 热键条目已不存在。
 
 Neovide 热键目标填 `D:\neovim\launchers\neovidefocus.exe`（可替换上面的 qt 条目，或并列保留）。已实测：Neovide 入口冷启动起 neovide + 子 nvim；再跑一次快路径，实例数保持 1、未重复拉起，日志未追加。
 
@@ -625,6 +632,8 @@ while (-not ([System.Diagnostics.Process]::GetProcessesByName('neovide'))) { Sta
 ---
 
 ## 10. 变更记录
+
+- 2027-01-01：修「Neovide 最小化后热键/桌面入口唤不回」（作者：豆包）。复现：最小化后 `neovidefocus.exe` 打前台无反应、窗口仍最小化。根因实测：桩用 `Process.MainWindowHandle` 取窗口，而 winit 的 `Winit Thread Event Target`（无标题、始终可见、无所有者）也是该进程的可见顶层窗口；真窗口在桌面时枚举上排在前面，一旦最小化就掉到 Z 序末尾，取到的变成事件窗口 → `IsIconic` 恒 false，既不还原也不置前。修法：桩改为 `EnumWindows` 自枚举，跳过 `Winit Thread Event Target`／`*IME`／无标题／无 `WS_CAPTION` 的窗口，只认带标题真窗口；最小化 `SW_RESTORE`、否则 `SW_SHOW`；`SetForegroundWindow` 被拒回落 `SwitchToThisWindow`。重编译 10752B（`/platform:x86`，图标沿用）。验证：最小化→调桩，真窗口 `IsIconic=False` 且成前台，日志 `iconic=True hwnd=197556`；窗口被 Edge 遮挡→调桩成前台且窗口状态不变。备份 `state\backup\20270101\neovidefocus.{cs,exe}.bak`。**热键键位（19:40 更正，作者：豆包）**：上一版这条把 htk 的行块读错了——该文件每个条目是「名称／命令／三个空参数行／热键码行」六行一组，热键码行属于**上面**那一组，不是下一组。按正确配对读出来是：Win+F→Everything、**Win+B→浏览器（msedge.exe）**、**Win+N→`neovidefocus.exe`**、Win+X→Excel、Win+W→Word、Win+O→Okular、Win+C→VSCode、Win+T→Windows Terminal、Win+H→PotPlayer、Win+Space→`neovidefocus.exe`，与用户日常用法一致（B＝Browser、N＝Neovide、C＝Code、T＝Terminal、W＝Word）。用户反馈「Win+B 能切换显／隐，Win+N 不能」的原因：B 的目标是**窗口进程本身**（msedge.exe），HotkeyP 按目标程序的窗口判断“已在前台就最小化”；N 的目标是无窗口、秒退的**启动桩**，HotkeyP 只会反复运行桩，桩本身不做显／隐切换。未改任何热键配置。未提交 git。
 
 - 2027-01-01：复核白名单收紧版并做两处收尾（作者：豆包）。实测两次 `checks done (hooked)`、19/19 段、3859 行、`warnings (non-known): 4, info: 11, known items: 29 (6 ERROR / 23 WARNING)`、0 计划外 ERROR、PASS exit=0；`config-check` 16/16、`upgrade-check` 10/1/0。改动（改前副本 `state\backup\20270101-1612\bak-from-scripts-health2\`）：① `show()` 去行首 `- ` 与级别词、压缩剥 emoji 后的连续空白；② `": not available$"` 分支加「单 token 工具名」前缀校验，防「server foo: not available」类真故障被吞。自查纠错：首版用 `gsub("^%s*(WARNING|ERROR)%s+")`，Lua pattern 无竖线交替故无效，改 `%u+` 后正确。数字纠正见下条补正。
 

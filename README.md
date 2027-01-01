@@ -13,7 +13,7 @@
 
 | 方式 | 命令 | 说明 |
 |---|---|---|
-| Neovide（桌面快捷方式与热键） | `D:\neovim\launchers\neovidefocus.exe` | 单实例 GUI 桩：已有窗口就置前，没有才冷启动；冷启动经 ps1 设 XDG 变量并传 `--neovim-bin D:\neovim\bin\nvim.exe` |
+| Neovide（桌面快捷方式与热键） | `D:\neovim\launchers\neovidefocus.exe` | 单实例 GUI 桩：已有窗口就置前（**最小化的会先还原**，2027-01-01 修，见「Neovide 聚焦桩」），没有才冷启动并经 C# 内设 XDG 变量起 `neovide.exe --no-multigrid --neovim-bin D:\neovim\bin\nvim.exe` |
 | Neovide（任务栏固定项，另有说明见「任务栏固定项」） | `D:\neovim\neovide\neovide.exe --neovim-bin D:\neovim\launchers\nvim-xdg.exe` | 固定项直指真实窗口程序，任务栏才不会出现「固定项一个图标＋运行窗口一个图标」；五个 XDG 变量由 `nvim-xdg.exe` 在起内核前注入 |
 | 终端 | `D:\neovim\launchers\nvim.cmd` （或 `D:\neovim\launchers\nvim.cmd 文件路径`） | Windows Terminal 里跑 |
 | Neovide 底层包装脚本 | `D:\neovim\launchers\neovide.cmd` | 封装 4 个 XDG 变量 + PATH 前置 + `--neovim-bin`；手动终端调用走它，桌面/任务栏快捷方式不再直连它（避免 .cmd 控制台闪一下） |
@@ -216,6 +216,25 @@ D:\neovim\
 代价（已与用户确认接受）：固定项不经启动器，「重复点击只聚焦已有窗口」这个自定义行为不存在了，替代它的是 Windows 原生行为——应用在运行时点固定项是激活现有窗口，要开新实例用右键菜单或中键。桌面快捷方式仍走 `neovidefocus.exe` / `start-nvim-old.vbs`，它们开的窗口会并进对应的固定项，不影响图标数量。
 
 改法留档：两个固定项原件在 `state\backup\20270101-1730\taskbar-pins\`。以后要改，用 `WScript.Shell` 的 `CreateShortcut(...).Save()` 直接改目标与参数，再重启资源管理器（改完不重启，任务栏仍按旧缓存显示）。
+
+### Neovide 聚焦桩（2027-01-01 修：最小化后热键唤不回，作者：豆包）
+
+**现象**：Neovide 在桌面上时，HotkeyP 热键、桌面快捷方式都能把它拉到前台；一旦最小化，同样操作毫无反应。
+
+**根因（实测）**：`neovidefocus.exe` 原来用 `Process.MainWindowHandle` 找窗口。这个属性返回“该进程第一个可见且无所有者的顶层窗口”，而 winit 给每个线程建了一个顶层窗口 `Winit Thread Event Target`（**无标题、始终可见、无所有者**）。真窗口在桌面上时排在它前面，取到的是真窗口；真窗口一最小化就掉到 Z 序末尾，取到的变成那个事件窗口——`IsIconic` 恒为 false，于是既不 `SW_RESTORE` 也不置前，`SetForegroundWindow` 打在一个看不见的窗口上，表现成“没反应”。
+
+**改法**：桩内自己 `EnumWindows` 枚举该进程的顶层窗口，跳过 `Winit Thread Event Target`、`*IME` 类和没有标题/没有 `WS_CAPTION` 的窗口，只认带标题的真窗口；最小化则 `SW_RESTORE`，否则 `SW_SHOW`；`SetForegroundWindow` 被拒时回落 `SwitchToThisWindow`。
+
+**现状（2027-01-01 20:22 起）**：源码是 MinGW C 的 `build\neovidefocus.c`，图标资源 `build\neovidefocus.rc`；已补第三态——窗口已是前台且未最小化时 `SW_MINIMIZE`，使 Win+N 与 Win+B 一样能“藏／显”。C# 版 `build\neovidefocus.cs` 只作历史参考。重编译两步（都要做，缺 `.rc` 就没有图标）：
+
+```
+windres -i build\neovidefocus.rc -o build\neovidefocus_res.o
+gcc -municode -mwindows -O2 -Wall -o launchers\neovidefocus.exe build\neovidefocus.c build\neovidefocus_res.o
+```
+
+**验证（2027-01-01）**：19:16 首修——最小化后调桩，真窗口 `IsIconic` false 且成前台；被 Edge 挡住时调桩成前台且窗口状态不变。20:25 复测三态——可见且在前后台 → 最小化 → 再调还原为前台 → 再调又最小化，日志 `minimized`／`focused … iconic=1` 交替，全文 324 行均为 CRLF、无乱码字节。
+
+**工具体提醒**：`neovidefocus.exe` 现在只服务 **HotkeyP 热键** 与 **桌面快捷方式**；任务栏固定项直连 `neovide.exe`，不走这个桩（见上一节）。
 
 ## 启动链路（`config\nvim\init.lua` 的实际顺序）
 
