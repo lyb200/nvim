@@ -151,6 +151,7 @@ D:\neovim\
 │   ├── install-plugins.ps1   插件并行安装脚本（含镜像轮换）
 │   ├── config-check.ps1/.lua 配置自检（模块加载、markdown parser、高亮组、vendor 二进制哈希）
 │   ├── upgrade-check.ps1/.lua 升级后一键核验（锁一致性、固定版本、解析器、后端切换）
+│   ├── health-check.ps1/.lua 完整健康检查（:checkhealth 内核 5 段 + 全部 14 个插件健康段；报告落盘 state\health\，另存 history\ 最近 20 份、nvim 标准错误写 last-stderr.log）
 │   ├── shot.ps1              DPI 感知截图工具（见「截图与 DPI」）
 │   ├── neovide-frame.ahk      无边框窗口助手 v2（已停用，保留备用）
 │   └── .gitconfig-mirror    git 镜像 insteadOf 参考样本
@@ -425,7 +426,10 @@ D:\neovim\bin\nvim.exe --headless -c "lua print('ok')" -c "qa!"
 # 2. 启动耗时明细
 D:\neovim\bin\nvim.exe --headless --startuptime %TEMP%\st.txt -c "qa!"
 # 3. 健康检查
-#    在 nvim 里执行 :checkhealth
+#    在 nvim 里执行 :checkhealth 只覆盖内核段——懒加载插件的 health 模块
+#    不在 runtimepath 上、不会被自动点名。全量检查（5 内核段 + 14 插件段，
+#    报告落盘 state\health\last-report.txt）：
+powershell -NoProfile -ExecutionPolicy Bypass -File D:\neovim\scripts\health-check.ps1
 # 4. 配置自检 / 升级后一键核验（只读；见「升级与核验」）
 powershell -NoProfile -ExecutionPolicy Bypass -File D:\neovim\scripts\config-check.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File D:\neovim\scripts\upgrade-check.ps1
