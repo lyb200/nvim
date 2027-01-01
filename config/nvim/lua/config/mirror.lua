@@ -9,7 +9,13 @@
 --   - 镜像值是前缀，直接拼在 https://github.com/... 前面；
 --   - 只影响之后的新 clone / fetch 地址来源，已装插件的 origin 不会自动改写
 --     （切镜像后要迁移已有插件，可手动 git remote set-url 或删目录重装）；
---   - config/lazy.lua 里 lazy.nvim 自身的首次引导克隆保持直连，不走本模块。
+--   - config/lazy.lua 里 lazy.nvim 自身的首次引导克隆保持直连，不走本模块；
+--   - 边界（2027-01-01 补，作者：WorkBuddy）：gh-proxy.com 是第三方公开代理，仅用于
+--     本模块生成的新 clone / fetch 地址。不要把它设成全局默认 —— 别配 git 全局代理
+--     （http.proxy / url.<base>.insteadOf），别把带凭据的私有库流量交给它：公开代理
+--     可见全部转发内容、可用性不受控；公开库 clone 无凭据问题，私有库宁可直连或换
+--     自建代理。直连可用时应优先 NVIM_GH_MIRROR=direct，本模块默认值只为省去每次
+--     手动指定，不是「推荐长期走代理」。
 local M = {}
 
 local DEFAULT_MIRROR = "https://gh-proxy.com/"

@@ -1,0 +1,22 @@
+{
+  "note": "非 git 跟踪的插件运行期二进制台账（2027-01-01，作者：WorkBuddy）。runtime_path 相对 D:/neovim，升级/重装后由 scripts/upgrade-check.ps1 与 config-check.ps1 校验存在性与 SHA-256。",
+  "root": "D:/neovim",
+  "items": [
+    {
+      "plugin": "blink.cmp",
+      "version": "v1.10.2",
+      "runtime_path": "data/nvim-data/lazy/blink.cmp/target/release/libblink_cmp_fuzzy.dll",
+      "archive_path": "state/vendor/blink.cmp/v1.10.2/libblink_cmp_fuzzy.dll",
+      "sha256": "86979ab676573a51d56245832126ca343b591e4f7be92c86d343eab40fe875de",
+      "restore": "复制 archive_path 到 runtime_path；若内核 ABI 变更需按 blink.cmp 文档重新准备对应库"
+    },
+    {
+      "plugin": "markdown-preview.nvim",
+      "version": "v0.3.1",
+      "runtime_path": "data/nvim-data/lazy/markdown-preview.nvim/app/bin/markdown-preview-win.exe",
+      "archive_path": "state/vendor/markdown-preview.nvim/v0.3.1/markdown-preview-win.exe",
+      "sha256": "1e17e4900030b322181dcde4bb454bf1cf2440428312466049710ccb206346f3",
+      "restore": "复制 archive_path 到 runtime_path；插件 build.lua 若清空 app/bin 可直接离线恢复"
+    }
+  ]
+}

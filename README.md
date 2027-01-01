@@ -245,7 +245,7 @@ D:\neovim\
 | `markdown-preview.nvim` | spec `tag = "v0.3.1"` | 自带 `build.lua` 安装/更新时会联网下载服务端二进制，本机直连 release 易超时 |
 | `neov-ime.nvim` | spec `commit = "d4e0304…"`（锁外） | `cond` 仅 Neovide 为真，不进 `lazy-lock.json`，`:Lazy restore` 或新机部署不会安装它 |
 
-**非 git 二进制产物归档**：`state\vendor\`（`manifest.json` 记 SHA-256，`README.md` 记恢复步骤）保存 `libblink_cmp_fuzzy.dll`、`markdown-preview-win.exe` 的原始副本；`state\vendor\neov-ime.nvim\d4e0304\` 另存锁外插件整目录（含 `.git`）。运行期文件或归档副本缺失/哈希不符时，`config-check.ps1` 与 `upgrade-check.ps1` 都会报 FAIL。注意 `state\` 不进 git，这份归档仅本机留档：新系统部署请先从旧机拷贝 `state\vendor\`，否则按固定版本重新获取二进制。
+**非 git 二进制产物归档**：`state\vendor\`（`manifest.json` 记 SHA-256，`README.md` 记恢复步骤）保存 `libblink_cmp_fuzzy.dll`、`markdown-preview-win.exe` 的原始副本；`state\vendor\neov-ime.nvim\d4e0304\` 另存锁外插件整目录（含 `.git`）。运行期文件或归档副本缺失/哈希不符时，`config-check.ps1` 与 `upgrade-check.ps1` 都会报 FAIL。注意 `state\` 不进 git，这份归档仅本机留档：新系统部署请先从旧机拷贝 `state\vendor\`，否则按固定版本重新获取二进制。哈希清单另有**入库副本** `docs\vendor-manifest.json`（2027-01-01 补，作者：WorkBuddy）：`state\` 与 `archive\` 均被 git 忽略，磁盘损坏时已知良好版本的哈希基准会随之丢失，故在 git 跟踪的 `docs\` 留一份 byte 级一致快照随仓库推送；维护约定是改 `state\vendor\manifest.json` 后同步覆盖该副本，不一致时以 `state\` 版为准。
 
 **GitHub 镜像适配层**：`config\mirror.lua` 统一生成 `vim-fugitive` 与 `harpoon` 的 clone 地址（默认 `https://gh-proxy.com/` 前缀，与旧硬编码逐字一致）。临时切换不改文件：`$env:NVIM_GH_MIRROR = "direct"`（直连，`off`/`none` 同义）或自定义前缀（如 `"https://ghfast.top/"`，末尾 `/` 自动补）。只影响之后的新 clone/fetch，已装插件的 `origin` 不会自动改写；`config\lazy.lua` 里 lazy.nvim 自身首次引导仍直连。
 
@@ -260,6 +260,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\neovim\scripts\config-che
 - `config-check.ps1` 校验 16 个自定义模块加载、markdown parser、高亮组与 vendor 哈希。
 - **当前已知 WARN**：`bufferline.nvim` 启动期 61 次调用已弃用 API `vim.F.if_nil`（替代 `vim.nonnil`，Neovim 0.15 移除）；属插件上游问题，等其更新，不计入 FAIL。
 - `lazy\` 目录 70 个 = 锁文件 63 + cmp 回退 6 + `neov-ime.nvim` 1（`render-markdown.nvim` 已停用归档，不在 `lazy\` 内）。
+
+**插件 / 内核升级 runbook（2027-01-01 固化，作者：WorkBuddy）**
+
+- **普通插件**：`:Lazy update`（可带插件名只更单个）→ `:messages` 无红字 → 回跑上面两个核验脚本 → 实际使用半天观察补全、TS 高亮、中文输入。回退用 `:Lazy restore`（以锁文件为准）。
+- **nvim-treesitter（与内核 ABI 耦合最强，单独流程）**：它走 `main` 分支且 `build = ":TSUpdate"`，查询与解析器都跟 Neovim 版本联动，顺序不能乱：
+  1. 先升内核（`bin\`、`share\` runtime），换内核后解析器 dll 必须重编译，不能跨版本复用；
+  2. 启动 nvim 让 build 钩子跑 `:TSUpdate`（或手动执行），确认无 ABI mismatch 报错；
+  3. `:TSInstallInfo` 核对 20 个语言 parser 齐全；
+  4. 打开 markdown / lua / c 样例确认高亮正常——注意 `queries\markdown_inline\highlights.scm` 是对 runtime 查询的**整体替换**（非 `; extends`），treesitter 或内核升级后要复查该查询能解析、行为不变；
+  5. 回跑 `upgrade-check.ps1`（含 20 parser 检查）与 `config-check.ps1`；
+  6. nvim-treesitter `main` 跟随 Neovim HEAD，若 Neovim 新版引入破坏性查询变更导致高亮异常，先把 treesitter spec 锁到最近可用 commit 再排查，等上游适配再解锁。
+- **锁版本插件升级**（blink.cmp / markdown-preview.nvim / neov-ime.nvim）：改 spec 固定值 → 更新 `state\vendor\` 归档 → 重跑核验；markdown-preview 升级前先读其 release notes，服务端二进制需手动经镜像下载（见上文归档小节）。
 
 ## 键位（一页看完）
 
@@ -490,8 +502,8 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 - 桌面/任务栏快捷方式（`.lnk`）、聚焦桩 `.exe`、注册表「打开方式」命令、`lazy-lock.json`；
 - 第三方 lazy 插件源码里的改动（同样先备份；重要配置尽量落在 `config`，不要改插件源码）。
 
-**备份规则（沿用本项目既有惯例）**
-- **文本配置 / 脚本**：同目录留改动前副本，命名 `<原名>.bak-MMDD`（例：`options.lua.bak-1220`）；同一天同一文件改多次，加序号或字母后缀（`.bak-1220b`）。
+**备份规则（沿用本项目既有惯例；2027-01-01 起落点调整）**
+- **文本配置 / 脚本**：改动前副本命名 `<原名>.bak-MMDD`（例：`options.lua.bak-1220`）；同一天同一文件改多次，加序号或字母后缀（`.bak-1220b`）。**2027-01-01 起（作者：WorkBuddy）不再留在原目录**，统一放 `state\backup\<日期>-<时刻>\`，避免混进配置目录干扰搜索与升级排障；历史遗留的 50 个 `.bak*`（原散在 `config\nvim` 各处，含 `plugins\` 11 个）已集中到 `state\backup\20270101-0948\bak-from-config\`（保留相对目录结构）。
 - **快捷方式 / exe / 注册表项 / 启动器**：归档到 `D:\neovim\archive\<类别>-MMDD\`（例：`archive\lnk-backup\lnk-1219\`），并在备注或工作记录里写清原始路径。
 - 备份必须是**改动前的原始内容**；覆盖旧文件前先确认已有备份，不拿改后版本当回滚副本。
 - **不删用户原有文件**；删除、覆盖、移动属高风险动作，需先说明并经确认。
@@ -501,7 +513,7 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 - 在 `工作记录.md` 记一条：改了哪个文件、备份放在哪、改动前后要点、回滚方法；
 - 若一次改多处，按文件分别留备份，便于逐项回退、定位是哪一处引入的问题。
 
-**回滚方法**：用对应 `.bak` 副本覆盖回去，或从 `archive\<类别>-MMDD\` 还原；配置/脚本改动回退一般无需重装插件。
+**回滚方法**：从 `state\backup\<日期>\` 取对应 `.bak` 副本覆盖回去（2027-01-01 前的历史副本也在 `state\backup\20270101-0948\bak-from-config\` 按原目录结构存放），或从 `archive\<类别>-MMDD\` 还原；配置/脚本改动回退一般无需重装插件。
 
 ## 截图与 DPI（踩过的坑，别再犯）
 
