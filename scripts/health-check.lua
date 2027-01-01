@@ -35,7 +35,22 @@
 --   - 「npm info neovim」：node provider 探针，本配置无 node 脚本宿主需求
 --     （markdown-preview 用自带 exe，不经 node）。
 --   - kitty/wezterm/ghostty、「gs」(Ghostscript)、tectonic/pdflatex、mmdc
---     (Mermaid)：均为 snacks.image 的 PDF/LaTeX/图片渲染依赖，本机不用该功能。
+--     (Mermaid)、Missing Treesitter languages / Image rendering in docs：均为
+--     snacks.image 的 PDF/LaTeX/图片渲染依赖，本配置已显式 image.enabled=false，
+--     这些缺失不产生实际功能影响。
+--   - mason / luasnip 的「X: not available」可选语言工具链、vim.lsp「Unknown
+--     filetype '...'」、Win32-OpenSSH ControlMaster、mini.icons 未装、
+--     Snacks.picker 未启用：配置固有或平台限制，均不影响判定。
+--     历史 site/pack/packer 残留已于 2027-01-01 15:56 移入 state\backup\
+--     20270101-1556\packer-retire\，故不再列入白名单（目录重现时应报警）。
+--   - cinnamon「'wrap' is enabled」与动画冲突提示：用户日常编辑依赖 wrap，
+--     属已知无害项（2027-01-01 用户确认）。
+-- 已知项过滤范围（2027-01-01 15:16 引入、15:56 收紧）：
+--   - known_pat 同时作用于 ERROR 与 WARNING 两级，命中项归入「known items」
+--     并按原级别标 [E] / [W]，不计 FAIL；模式一律贴近真实整句、避免宽泛子串
+--     误吞未来真正的故障（用户 15:55 复核意见）。
+--   - 主动关闭模块产生的「setup {disabled}」属 INFO 而非警告，剥离至 INFO 区
+--     标 [I]，让 WARN 区只保留需要留意的项（如 vim.F.if_nil 0.15 移除跟踪）。
 -- 用法（由 scripts/health-check.ps1 包装，也可手动）：
 --   nvim --headless -u <config>/init.lua -c "luafile <this file>"
 -- =====================================================================
@@ -144,27 +159,73 @@ for _, l in ipairs(raw) do
   if sec and not seen[sec] then seen[sec] = true; order[#order + 1] = sec end
 end
 
--- 已知环境项过滤（理由见文件头注释）
+-- 已知环境/配置项过滤（理由见文件头注释）
+-- 模式一律纯文本匹配（不解释 Lua pattern 特殊字符，免得 "-"/"(" 等真实
+-- 句子字符被误当量词）；末尾 "$" 表示行尾锚定，单独按后缀比较实现。
+-- 模式贴近真实整句，避免宽泛子串放过未来真实故障。
 local known_pat = {
-  "Locale does not support",
-  "Graphics protocol",
-  "kitty graphics protocol",
+  -- 环境类（headless / GUI 前端无终端，探针必然失败）
+  "Locale does not support UTF-8",
+  "Graphics protocol: not supported by this terminal",
+  "your terminal does not support the kitty graphics protocol",
   "infocmp",
-  "npm info neovim",
-  "'kitty', 'wezterm', 'ghostty'",
+  "Failed to run: npm info neovim --json",
+  "unable to get pypi response",  -- PyPI 网络探针偶发 502，同 npm 探针
+  "Could not contact PyPI",
+  "None of the tools found: 'kitty', 'wezterm', 'ghostty'",
   "Tool not found: 'gs'",
-  "'tectonic', 'pdflatex'",
+  "None of the tools found: 'tectonic', 'pdflatex'",
   "Tool not found: 'mmdc'",
+  -- snacks.image 已显式关闭，以下渲染依赖缺失无功能影响
+  "Missing Treesitter languages:",
+  "Image rendering in docs with missing treesitter parsers won't work",
+  "`gs` is required to render PDF files",
+  "`tectonic` or `pdflatex` is required to render LaTeX math expressions",
+  "`mmdc` is required to render Mermaid diagrams",
+  -- C 档：配置固有 / 功能未启用，不影响判定（2027-01-01 用户确认）
+  "Win32-OpenSSH lacks ControlMaster",
+  ": not available$",             -- mason/luasnip 可选语言工具链未装（锚定行尾，防误吞）
+  "Unknown filetype '",           -- vim.lsp 对 mdx/yaml.docker-compose 等的外观性提示
+  "|mini.icons| is not installed",
+  "`vim.ui.select` for `Snacks.picker` is not enabled",
+  -- A2：cinnamon wrap 与动画冲突提示，日常依赖 wrap，已知无害（2027-01-01 用户确认）
+  "'wrap' is enabled",
 }
 local function is_known(s)
   for _, pat in ipairs(known_pat) do
-    if s:find(pat) then return true end
+    local anchor = pat:sub(-1) == "$"
+    local needle = anchor and pat:sub(1, -2) or pat
+    if anchor then
+      if s:sub(-#needle) == needle then
+        -- ": not available" 只认「单 token 工具名」前缀：既能容纳新语言工具，
+        -- 又不会把「server foo: not available」这类真故障一并放过（2027-01-01 豆包）
+        if needle == ": not available" then
+          local head = s:sub(1, #s - #needle)
+          if head:match("^%s*%-?%s*WARNING%s+[%w%._%-%+]+%s*$") then return true end
+        else
+          return true
+        end
+      end
+    elseif s:find(needle, 1, true) then
+      return true
+    end
   end
   return false
+end
+-- INFO：主动关闭某模块产生的 "setup {disabled}" 信息行，不是警告
+local function is_info(s)
+  return s:find("WARNING setup {disabled}", 1, true) ~= nil
 end
 local real_errors, kerrs = {}, {}
 for _, e in ipairs(errors) do
   if is_known(e) then kerrs[#kerrs + 1] = e else real_errors[#real_errors + 1] = e end
+end
+-- WARN 先剥离 INFO，再过白名单：已知归入 known，剩余留在 WARN 区
+local real_warns, kwarns, infos = {}, {}, {}
+for _, w in ipairs(warns) do
+  if is_info(w) then infos[#infos + 1] = w
+  elseif is_known(w) then kwarns[#kwarns + 1] = w
+  else real_warns[#real_warns + 1] = w end
 end
 
 -- 报告落盘（state/health/，git 忽略，留本机对比用）
@@ -187,22 +248,33 @@ print(("sections found: %d/%d"):format(#order, #all))
 local function show(l)
   local a = ascii(l)
   if a:match("^%s*$") and #l > 0 then return "(non-ASCII line, see report file)" end
+  -- 打印前去掉行首 "- " 与级别词：调用方已用 [E]/[W]/[I] 标注级别，原文再重复
+  -- 一次是噪声；顺带把剥离 emoji 留下的连续空白压成单个空格（2027-01-01 豆包）
+  -- Lua pattern 没有 "|" 交替，级别词用 %u+ 匹配全大写单词（WARNING / ERROR）
+  a = a:gsub("^%s*%-%s*", ""):gsub("^%u+%s+", "")
+  a = a:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
   return a
 end
 for _, s in ipairs(order) do print("  " .. s) end
 for _, m in ipairs(missing) do print("  MISSING: " .. show(m)) end
-print(("warnings: %d, known-env errors: %d, unexpected errors: %d"):format(#warns, #kerrs, #real_errors))
-if #warns > 0 then
-  print("-- WARN --")
-  for _, w in ipairs(warns) do print("  " .. show(w:gsub("^%s+", ""))) end
+print(("warnings (non-known): %d, info: %d, known items: %d (%d ERROR / %d WARNING), unexpected errors: %d")
+  :format(#real_warns, #infos, #kerrs + #kwarns, #kerrs, #kwarns, #real_errors))
+if #real_warns > 0 then
+  print("-- WARN (non-known) --")
+  for _, w in ipairs(real_warns) do print("  [W] " .. show(w:gsub("^%s+", ""))) end
 end
-if #kerrs > 0 then
-  print("-- known env items (not failures) --")
-  for _, k in ipairs(kerrs) do print("  " .. show(k:gsub("^%s+", ""))) end
+if #infos > 0 then
+  print("-- INFO (disabled modules, not warnings) --")
+  for _, i in ipairs(infos) do print("  [I] " .. show(i:gsub("^%s+", ""))) end
+end
+if #kerrs + #kwarns > 0 then
+  print("-- known items (not failures) --")
+  for _, k in ipairs(kerrs) do print("  [E] " .. show(k:gsub("^%s+", ""))) end
+  for _, k in ipairs(kwarns) do print("  [W] " .. show(k:gsub("^%s+", ""))) end
 end
 if #real_errors > 0 then
   print("-- UNEXPECTED ERROR --")
-  for _, e in ipairs(real_errors) do print("  " .. show(e:gsub("^%s+", ""))) end
+  for _, e in ipairs(real_errors) do print("  [E] " .. show(e:gsub("^%s+", ""))) end
 end
 
 if (timed_out and not content_ok) or #missing > 0 or #order < #all then

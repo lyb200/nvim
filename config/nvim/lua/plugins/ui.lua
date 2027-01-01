@@ -539,10 +539,13 @@ return {
   -- 2026-12-31 替换已停滞的 rcarriga/nvim-notify（最后推送 2025-09-06）。
   -- snacks 默认启用 12 个模块，这里仅留 notifier，其余逐个显式关闭，
   -- 避免与 alpha / nvim-tree / ibl / neoscroll 及既有键位冲突。
+  -- 2027-01-01：按上游建议改 lazy=false + priority=1000，避免 VeryLazy 导致
+  -- 早期通知（启动报错/异步任务完成）在 notifier 就绪前丢失。
   ---------------------------------------------------------------------
   {
     "folke/snacks.nvim",
-    event = "VeryLazy",
+    lazy = false,
+    priority = 1000,
     opts = {
       bigfile = { enabled = false },
       dashboard = { enabled = false },
