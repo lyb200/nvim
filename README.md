@@ -122,7 +122,7 @@ D:\neovim\
 ├── config\nvim\            ★ 配置文件全在这里（进 git）
 │   ├── init.lua
 │   ├── lua\config\         options / keymaps / autocmds / lazy / whichkey_spec
-│   │                       livepreview / runner / functions
+│   │                       livepreview / runner / functions / mirror（GitHub 镜像适配）
 │   ├── lua\plugins\        ui / editor / files / lsp / treesitter / markdown / tools
 │   ├── mkdp-theme.css      markdown-preview 浏览器预览主题覆盖（引用竖线/分割线灰色；表格横向占满规则）
 │   └── scripts\live-server.js
@@ -149,6 +149,8 @@ D:\neovim\
 │   ├── ime-indicator-fix.ps1/.vbs    输入指示器缺失时的登录自检（配合启动项）
 │   ├── launch-helper.vbs / launch-focus.vbs  nvim-qt.cmd 的无窗口后台助手
 │   ├── install-plugins.ps1   插件并行安装脚本（含镜像轮换）
+│   ├── config-check.ps1/.lua 配置自检（模块加载、markdown parser、高亮组、vendor 二进制哈希）
+│   ├── upgrade-check.ps1/.lua 升级后一键核验（锁一致性、固定版本、解析器、后端切换）
 │   ├── shot.ps1              DPI 感知截图工具（见「截图与 DPI」）
 │   ├── neovide-frame.ahk      无边框窗口助手 v2（已停用，保留备用）
 │   └── .gitconfig-mirror    git 镜像 insteadOf 参考样本
@@ -210,20 +212,20 @@ D:\neovim\
 
 ## 插件与懒加载（lazy.nvim）
 
-- 锁文件 `config\nvim\lazy-lock.json` 记录 **65 个插件**（2026-12-31 实测）；插件实体在 `D:\neovim\data\nvim-data\lazy\`
+- 锁文件 `config\nvim\lazy-lock.json` 记录 **63 个插件**（2027-01-01 实测；相较 2026-12-31 移除闲置的 `telescope-file-browser.nvim`、`telescope-project.nvim`，并于 2027-01-01 整体停用 `render-markdown.nvim`——其渲染过的 buffer 会使大文件 inccommand 替换预览变慢约 6.8 倍）；插件实体在 `D:\neovim\data\nvim-data\lazy\`
 - 声明按用途拆成 10 个文件（`config\nvim\lua\plugins\`），配置逻辑在 `config\` 里，两边职责分开
 
 | 声明文件 | 主要内容 |
 |---|---|
-| `ui.lua` | `bufferline`、`lualine`、`alpha`、`which-key`、`indent-blankline`、`nvim-notify`、`fidget`、`navic`、`zen-mode`、`neoscroll`、`nvim-web-devicons`（+ 本地 `local\vim-deus` 配色） |
+| `ui.lua` | `bufferline`、`lualine`、`alpha`、`which-key`、`indent-blankline`、`snacks.nvim`（通知，替代 `nvim-notify`）、`fidget`、`navic`、`zen-mode`、`neoscroll`、`nvim-web-devicons`（+ 本地 `local\vim-deus` 配色） |
 | `editor.lua` | `flash`、`Comment`、`surround`、`dial`、`numb`、`colorizer`、`illuminate`、`vim-autopairs`、`gitsigns`、`neogit`、`fugitive`（`<leader>gy` 走其 `:GBrowse!`）、`git-blame`、`todo-comments`、`trouble`、`spectre`、`bqf`、`NeoZoom`、`cinnamon` |
-| `files.lua` | `telescope` + file-browser / media-files / project / vim-bookmarks、`nvim-tree`、`project.nvim`、`persisted`、`toggleterm`、`vim-bookmarks`、`plenary`、`nvim-web-devicons` |
-| `lsp.lua` | `nvim-lspconfig`、`mason`、`conform`、`lsp_signature`、`nvim-cmp` + 4 个源、`LuaSnip`、`friendly-snippets` |
+| `files.lua` | `telescope` + media-files / projects / vim-bookmarks、`nvim-tree`、`project.nvim`、`persisted`、`toggleterm`、`vim-bookmarks`、`plenary`、`nvim-web-devicons`（`telescope-file-browser.nvim`、`telescope-project.nvim` 于 2027-01-01 移除） |
+| `lsp.lua` | `nvim-lspconfig`、`mason`、`conform`、`nvim-cmp` + 5 个源（回退后端，默认 blink；切回前须先 `:Lazy install`，见「回退」）、`LuaSnip`、`friendly-snippets` |
 | `blink.lua` | `blink.cmp`（补全后端，与 cmp 二选一，由 `config\cmp_backend.lua` 切） |
 | `treesitter.lua` | `nvim-treesitter`、`rainbow-delimiters`、`ts-context-commentstring`、`ts-autotag` |
-| `markdown.lua` | `markdown-preview`、`vim-table-mode`、`bullets.vim`、`render-markdown`（已停用）、`nvim-treesitter` |
+| `markdown.lua` | `markdown-preview`（锁 tag `v0.3.1`）、`vim-table-mode`、`bullets.vim`、`nvim-treesitter` |
 | `tools.lua` | `vim-matchup`、`outline`、`vim-startuptime`、`copilot.vim`（`InsertEnter` 触发）、`vim-translator`、`vim-bbye`、`numb`、`vim-repeat`、`vim-rhubarb` |
-| `harpoon.lua`、`ime.lua` | `harpoon`、`neov-ime`（输入法联动） |
+| `harpoon.lua`、`ime.lua` | `harpoon`（clone 地址走 `config\mirror.lua`）、`neov-ime`（锁 commit `d4e0304`，锁外归档；仅 Neovide 加载） |
 
 **内置插件禁用清单**（`config\lazy.lua` 的 `disabled_plugins`）：`gzip`、`tarPlugin`、`zip`、`tohtml`、`tutor`、`netrwPlugin`、`rplugin`、`osc52`、`dir`、`man`、`net`、`spellfile`、`matchit`。
 
@@ -232,6 +234,32 @@ D:\neovim\
 - `matchit` 可以禁，因为 `vim-matchup` 已接管 `%` 配对；禁用后省掉 `opt/matchit` 与 `plugin/matchit` 两处 sourcing。
 
 **懒加载踩坑索引**：见「这类优化里踩过、别再踩的坑」。
+
+### 升级与核验（2027-01-01 固化，作者：WorkBuddy）
+
+**固定版本（3 个；其余插件仍跟分支最新，不搞全量锁 tag）**
+
+| 插件 | 固定方式 | 依据 |
+|---|---|---|
+| `blink.cmp` | spec `tag = "v1.10.2"` | main 已滚到依赖未发布的 v2；`target/release/libblink_cmp_fuzzy.dll` 是手动放置的非 git 产物 |
+| `markdown-preview.nvim` | spec `tag = "v0.3.1"` | 自带 `build.lua` 安装/更新时会联网下载服务端二进制，本机直连 release 易超时 |
+| `neov-ime.nvim` | spec `commit = "d4e0304…"`（锁外） | `cond` 仅 Neovide 为真，不进 `lazy-lock.json`，`:Lazy restore` 或新机部署不会安装它 |
+
+**非 git 二进制产物归档**：`state\vendor\`（`manifest.json` 记 SHA-256，`README.md` 记恢复步骤）保存 `libblink_cmp_fuzzy.dll`、`markdown-preview-win.exe` 的原始副本；`state\vendor\neov-ime.nvim\d4e0304\` 另存锁外插件整目录（含 `.git`）。运行期文件或归档副本缺失/哈希不符时，`config-check.ps1` 与 `upgrade-check.ps1` 都会报 FAIL。注意 `state\` 不进 git，这份归档仅本机留档：新系统部署请先从旧机拷贝 `state\vendor\`，否则按固定版本重新获取二进制。
+
+**GitHub 镜像适配层**：`config\mirror.lua` 统一生成 `vim-fugitive` 与 `harpoon` 的 clone 地址（默认 `https://gh-proxy.com/` 前缀，与旧硬编码逐字一致）。临时切换不改文件：`$env:NVIM_GH_MIRROR = "direct"`（直连，`off`/`none` 同义）或自定义前缀（如 `"https://ghfast.top/"`，末尾 `/` 自动补）。只影响之后的新 clone/fetch，已装插件的 `origin` 不会自动改写；`config\lazy.lua` 里 lazy.nvim 自身首次引导仍直连。
+
+**升级后核验入口（只读）**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File D:\neovim\scripts\upgrade-check.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File D:\neovim\scripts\config-check.ps1
+```
+
+- `upgrade-check.ps1`（`upgrade-check.lua`）共 11 项：内核 ≥ 0.13.0；启动期 `vim.deprecate` 弃用提示（配置自身来源 FAIL，仅第三方插件来源 WARN）；`lazy-lock.json` 63 项与 git HEAD 一致；锁外目录恰为 7 个（6 个 cmp 回退 + `neov-ime.nvim`）；三个固定版本断言；vendor 二进制哈希；treesitter 20 个 parser；picker 双后端切换；cmp 回退链。`XDG_STATE` 指向临时目录、跑完即删，不碰会话 `last.vim`。
+- `config-check.ps1` 校验 16 个自定义模块加载、markdown parser、高亮组与 vendor 哈希。
+- **当前已知 WARN**：`bufferline.nvim` 启动期 61 次调用已弃用 API `vim.F.if_nil`（替代 `vim.nonnil`，Neovim 0.15 移除）；属插件上游问题，等其更新，不计入 FAIL。
+- `lazy\` 目录 70 个 = 锁文件 63 + cmp 回退 6 + `neov-ime.nvim` 1（`render-markdown.nvim` 已停用归档，不在 `lazy\` 内）。
 
 ## 键位（一页看完）
 
@@ -340,7 +368,7 @@ GUI 侧用 `D:\neovim\archive\test\bench-params.ps1` 量"进程启动 → 出现
 | vim-session | persisted.nvim（`<leader>qs` 保存、`<leader>ql` 载入） |
 | sniprun | `config/runner.lua`（`<leader>rs` 运行选区、`<leader>rS` 运行文件） |
 | null-ls | conform.nvim（`<leader>lf` 格式化，`markdown` 保存时不自动格式化） |
-| 浏览器 Markdown 预览 | `<leader>mp` 浏览器预览；就地渲染（render-markdown.nvim）2026-12-24 已停用，颜色宏 `\color{COLOR}{TEXT}` 仍由独立模块上色 |
+| 浏览器 Markdown 预览 | `<leader>mp` 浏览器预览；编辑页内不做就地渲染（`render-markdown.nvim` 于 2027-01-01 整体停用并归档）；颜色宏 `\color{COLOR}{TEXT}` 仍由独立模块上色 |
 | harpoon / open-url | 未迁移（这两个没在用） |
 | nvim-qt（旧 GUI） | Neovide 0.17.7，普通窗口（原生标题栏） |
 | 配色 `deus` | 仍是 `deus`，直接复用旧环境的 `vim-deus` 插件目录 |
@@ -370,7 +398,7 @@ treesitter 装完要重启一下。
 | 诊断面板 | `<leader>ld`（Trouble） |
 | 符号大纲 | `<leader>lo`（Outline） |
 | 全文搜索 | `<leader>ft` |
-| 就地渲染 markdown | render-markdown 已停用（2026-12-24）；仅颜色宏 `\color{COLOR}{TEXT}` 由独立 extmark 模块上色 |
+| 就地渲染 markdown | 无（`render-markdown.nvim` 于 2027-01-01 整体停用并归档，编辑页内不渲染表格/标题等；浏览器预览见 `<leader>mp`）；颜色宏 `\color{COLOR}{TEXT}` 仍由独立 extmark 模块上色 |
 | 浏览器预览 | `<leader>mp` |
 | 按 `,` 看 markdown 片段 | 插入模式按 `,` 停一下，会弹提示（标题、表格、颜色、居中图片等） |
 
@@ -386,6 +414,9 @@ D:\neovim\bin\nvim.exe --headless -c "lua print('ok')" -c "qa!"
 D:\neovim\bin\nvim.exe --headless --startuptime %TEMP%\st.txt -c "qa!"
 # 3. 健康检查
 #    在 nvim 里执行 :checkhealth
+# 4. 配置自检 / 升级后一键核验（只读；见「升级与核验」）
+powershell -NoProfile -ExecutionPolicy Bypass -File D:\neovim\scripts\config-check.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File D:\neovim\scripts\upgrade-check.ps1
 ```
 
 排查顺序：先看 `launchers\nvim.cmd` 里四个 XDG 变量对不对，再看 `data\nvim-data\lazy` 里插件在不在，
@@ -412,7 +443,7 @@ pwsh -File D:\neovim\scripts\switch-nvim-version.ps1 0.12.6
 - `dist\0.12.6` 归档含其自带 `lib\` parser dll，回滚到 0.12.6 可直接复用；切换脚本在目标归档**缺** lib 时才告警、不镜像删除活动 lib（防未来归档漏 lib）。
 - 活动 0.13 内核的 `lib\` 已对齐 0.13 官方包（含 `diff.dll`）；历史上 0.12.6 自带 parser 在 0.13 切换时曾漏更新，现已纠正。
 - 大版本升级后，需对照新 runtime 复核整体替换的查询文件 `config\nvim\queries\markdown_inline\highlights.scm`（它不会自动跟新）；详情见 `STATUS.md` 第 19 条。
-- 升级内核前先备份当前活动 `bin\share\lib`，或直接跑切换脚本让它自动归档；升级后先跑 `scripts\config-check.ps1` 回归，再在真实使用中观察补全、TS 高亮、中文输入上屏与 `:messages` 红字告警。
+- 升级内核前先备份当前活动 `bin\share\lib`，或直接跑切换脚本让它自动归档；升级后先跑 `scripts\upgrade-check.ps1` 与 `scripts\config-check.ps1` 回归，再在真实使用中观察补全、TS 高亮、中文输入上屏与 `:messages` 红字告警。
 
 ## 回退
 
@@ -423,6 +454,31 @@ ren D:\neovim D:\neovim_old
 ```
 
 C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
+
+### 切回 nvim-cmp 补全后端（回退链，作者：WorkBuddy，2027-01-01 补）
+
+补全默认用 `blink.cmp`；`nvim-cmp` 链路原样保留作回退，由 `config\cmp_backend.lua` 的 `default` 或环境变量 `NVIM_CMP` 切换。**它不是"改一行就能直接用"**：
+
+- 回退链共 **6 个插件**：`nvim-cmp` 本体 + `cmp-nvim-lsp`、`cmp-buffer`、`cmp-path`、`cmp-cmdline`、`cmp_luasnip`（`LuaSnip`、`friendly-snippets` 与 blink 共用，不受影响）。它们挂在 `plugins\lsp.lua` 的 `cond` 上，默认（blink）不加载，**不在 `lazy-lock.json` 中，版本也没有固定**；`:Lazy restore` 或新机部署都不会安装它们。
+- 本机当前 `data\nvim-data\lazy\` 下这 6 个目录都在（2027-01-01 核实），可直接切换；换机器、清理插件或 `:Lazy clean` 后需重新安装。
+- 切换步骤：
+  1. 把 `config\cmp_backend.lua` 的 `default` 改为 `"cmp"`，或临时设 `$env:NVIM_CMP = "cmp"`；
+  2. 重启前先关掉所有 Neovide / nvim-qt / nvim 窗口（GUI 单实例会把启动转给旧实例，环境变量进不去）；
+  3. 启动后执行一次 `:Lazy install` 把 6 个插件装齐（需要网络，直连 GitHub 失败时走 `scripts\install-plugins.ps1` 的镜像轮换），装齐后再重启。
+- 切回 blink：把 `default` 改回 `"blink"`（或去掉 `NVIM_CMP`）即可，无需卸载。
+- 若长期使用 cmp，建议把 `:Lazy install` 后 `lazy-lock.json` 产生的变更一并提交，固定这 6 个插件的版本。
+
+### 恢复非 git 二进制产物（state/vendor，作者：WorkBuddy，2027-01-01 补）
+
+- 台账 `state\vendor\manifest.json` 登记 `blink.cmp` v1.10.2 的 `libblink_cmp_fuzzy.dll` 与 `markdown-preview.nvim` v0.3.1 的 `markdown-preview-win.exe`（运行期路径、归档路径、SHA-256、还原提示），归档副本在 `state\vendor\<插件>\<版本>\`，说明见 `state\vendor\README.md`。
+- 运行期文件缺失或被清空时：先 `:Lazy install`（或 `scripts\install-plugins.ps1`）把插件仓库装回并切到固定 tag，再把归档副本复制回运行期路径，最后跑 `scripts\upgrade-check.ps1` 确认哈希通过。
+
+### 手动恢复 neov-ime.nvim（锁外插件，作者：WorkBuddy，2027-01-01 补）
+
+- 该插件 spec 带 `cond`（`vim.g.neovide ~= nil`），只在新版 Neovide 下加载；lazy 写锁文件的无界面会话不收录它，所以**不在 `lazy-lock.json`**，`:Lazy restore` 或新机部署不会安装它；版本靠 spec 内 `commit = "d4e030486d446419d836b1daa954cd1fbcb6a75e"` 固定。
+- 本机已有整目录归档：`state\vendor\neov-ime.nvim\d4e0304\neov-ime.nvim`（含 `.git`，2.2 MB）。
+- 恢复：把归档目录复制回 `data\nvim-data\lazy\neov-ime.nvim`，重启 Neovide；随后 `scripts\upgrade-check.ps1` 的 `pin neov-ime.nvim (outside lock)` 应 PASS。
+- 升级：改 `config\nvim\lua\plugins\ime.lua` 的 `commit` 为新值 → 在 Neovide 里执行 `:Lazy update neov-ime.nvim` → 同步更新 `state\vendor\neov-ime.nvim\` 归档 → 重跑 upgrade-check。
 
 ### 修改前备份与回滚规范（硬性要求）
 

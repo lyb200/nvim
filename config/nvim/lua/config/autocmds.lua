@@ -1,9 +1,10 @@
 local augroup = vim.api.nvim_create_augroup
 local autocmd = vim.api.nvim_create_autocmd
 
--- telescope-file-browser 会执行 nvim_clear_autocmds({group="FileExplorer"})，
--- 组不存在时抛 E216（它自己 pcall 住了，但 v:errmsg 会一直挂着这条，
--- 排查问题时容易被误导）。这里先建一个空组，让它清得动。
+-- 预置空组 FileExplorer：telescope-file-browser 已于 2027-01-01 移除，现已无调用方。
+-- 保留仅为防止第三方文件浏览器插件执行 nvim_clear_autocmds({group="FileExplorer"})
+-- 时组不存在抛 E216（对方自己 pcall 住了，但 v:errmsg 会一直挂着这条，
+-- 排查问题时容易被误导）。
 pcall(vim.api.nvim_create_augroup, "FileExplorer", { clear = false })
 
 -- =====================================================================

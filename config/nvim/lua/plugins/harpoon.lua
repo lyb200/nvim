@@ -9,8 +9,8 @@
 return {
   {
     "ThePrimeagen/harpoon",
-    -- 直连 GitHub clone 在这台机器上会超时，走 gh-proxy
-    url = "https://gh-proxy.com/https://github.com/ThePrimeagen/harpoon.git",
+    -- 直连 GitHub clone 在这台机器上会超时；镜像前缀由 config/mirror.lua 统一管理
+    url = require("config.mirror").url("ThePrimeagen/harpoon"),
     branch = "harpoon2",
     dependencies = { "nvim-lua/plenary.nvim" },
     keys = {

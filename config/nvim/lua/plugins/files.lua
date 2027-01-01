@@ -47,15 +47,13 @@ return {
         },
         extensions = {
           media_files = { filetypes = { "png", "webp", "jpg", "jpeg" }, find_cmd = "rg" },
-          file_browser = { hijack_netrw = true },
           projects = {},
         },
       })
 
-      -- fzf-native 未编译（build 目录为空），load_extension 必然失败，故不调用
+      -- 2027-01-01（WorkBuddy）：file-browser 扩展随插件移除；projects 扩展改由
+      -- config/picker.lua 的 M.projects 按需 load_extension（不再在启动时预载）。
       pcall(telescope.load_extension, "media_files")
-      pcall(telescope.load_extension, "file_browser")
-      pcall(telescope.load_extension, "projects")
 
       -- 所有 picker 键位（含 <leader>fg）由 whichkey_spec.lua 经 config/picker.lua 统一建
     end,
@@ -65,16 +63,10 @@ return {
     cmd = "Telescope",
     dependencies = "nvim-lua/plenary.nvim",
   },
-  {
-    "nvim-telescope/telescope-file-browser.nvim",
-    cmd = "Telescope",
-    dependencies = { "nvim-telescope/telescope.nvim", "nvim-lua/plenary.nvim" },
-  },
-  {
-    "nvim-telescope/telescope-project.nvim",
-    cmd = "Telescope",
-    dependencies = "nvim-telescope/telescope.nvim",
-  },
+  -- 2027-01-01（WorkBuddy）：移除 telescope-file-browser.nvim 与
+  -- telescope-project.nvim，两者均无任何键位/命令入口（file-browser 仅被
+  -- load_extension 拉起；telescope-project 的扩展名是 project，picker 用的是
+  -- project.nvim 提供的 projects 扩展）。备份 state/backup/20270101-0830/。
 
   ---------------------------------------------------------------------
   -- 文件树
@@ -145,9 +137,9 @@ return {
         silent_chdir = true,
         datapath = vim.fn.stdpath("data"),
       })
-      if require("config.picker_backend") == "telescope" then
-        pcall(require("telescope").load_extension, "projects")
-      end
+      -- 2027-01-01（WorkBuddy）：原在 VeryLazy 这里 load_extension("projects")，
+      -- 会把 telescope 与 23 个 plenary 模块拉进启动期；改为 config/picker.lua
+      -- 的 M.projects 首次调用时按需加载（fzf 分支本就不加载 telescope）。
     end,
   },
 

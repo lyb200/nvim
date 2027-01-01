@@ -330,7 +330,9 @@ return {
         dashboard.button("f", icons.documents.Files .. "   Find file", "<cmd>lua require('config.workroot').find_files()<cr>"),
         dashboard.button("e", icons.ui.NewFile .. "   New file", "<cmd>enew<cr>"),
         dashboard.button("p", icons.git.Repo .. "   Find project", "<cmd>lua require('config.picker').projects()<cr>"),
-        dashboard.button("r", icons.ui.History .. "   Recent files", "<cmd>Telescope oldfiles<cr>"),
+        -- 2027-01-01（WorkBuddy）：r 原为 <cmd>Telescope oldfiles<cr>，绕过了 picker
+        -- 适配层（fzf 后端下会拉起 telescope+plenary）；改走同一适配层。
+        dashboard.button("r", icons.ui.History .. "   Recent files", "<cmd>lua require('config.picker').oldfiles()<cr>"),
         dashboard.button("t", icons.ui.List .. "   Find text", "<cmd>lua require('config.workroot').live_grep()<cr>"),
         dashboard.button("c", icons.ui.Gear .. "   Config", "<cmd>e D:/neovim/config/nvim/init.lua<cr>"),
         dashboard.button("q", icons.diagnostics.Error .. "   Quit", "<cmd>qa<cr>"),

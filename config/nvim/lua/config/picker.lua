@@ -173,6 +173,10 @@ function M.projects()
     return fzf_projects()
   end
   ensure("project.nvim")
+  ensure("telescope.nvim")
+  -- 2027-01-01（WorkBuddy）：projects 扩展原在 project.nvim 的 VeryLazy 配置里
+  -- load_extension，会把 telescope + plenary 拉进启动期；改为首次调用时按需加载。
+  pcall(require("telescope").load_extension, "projects")
   return call_telescope("projects", "projects", {})
 end
 

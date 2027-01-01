@@ -12,6 +12,12 @@
 return {
   {
     "sevenc-nanashi/neov-ime.nvim",
+    -- 2027-01-01（WorkBuddy）：锁外插件，显式固定 commit。
+    -- cond 只在 Neovide 下为真，lazy 写锁文件时无界面会话不收录，故它不出现
+    -- 在 lazy-lock.json；若无界面会话执行 :Lazy restore/新机部署都不会安装它。
+    -- 归档副本（含 .git）：state/vendor/neov-ime.nvim/d4e0304/neov-ime.nvim
+    -- 升级：改下面的 commit → Neovide 里 :Lazy update → 跑 scripts/upgrade-check.ps1。
+    commit = "d4e030486d446419d836b1daa954cd1fbcb6a75e",
     cond = function()
       return vim.g.neovide ~= nil
     end,

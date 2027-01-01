@@ -2,6 +2,8 @@
 -- 由 config.cmp_backend 决定启用哪一个（现为 "blink"）。
 -- 回退 nvim-cmp：把 config/cmp_backend.lua 的默认值改成 "cmp"，或临时
 --   $env:NVIM_CMP = "cmp"
+-- 注意：cmp 回退链的 6 个插件 cond=false 时不在 lazy-lock.json，切过去后
+-- 需先 :Lazy install（详见 config/cmp_backend.lua 与 README「回退」）。
 return {
   "saghen/blink.cmp",
   -- main 分支已经滚到 v2（依赖还没发布的 saghen/blink.lib），这里锁在 1.x 稳定版

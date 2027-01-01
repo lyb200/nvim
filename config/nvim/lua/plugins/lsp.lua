@@ -195,7 +195,10 @@ return {
   {
     "hrsh7th/nvim-cmp",
     event = "InsertEnter",
-    -- 换成 blink.cmp 时让位；原配置一行没删，改回来即可
+    -- 换成 blink.cmp 时让位；原配置一行没删，改回来即可。
+    -- 回退链共 6 个插件（本 spec 及 5 个源），cond=false 时不在
+    -- lazy-lock.json、版本未固定；切回 cmp 后须先 :Lazy install 再重启，
+    -- 否则 :Lazy restore 或新机部署不会安装它们（见 config/cmp_backend.lua）
     cond = function()
       return require("config.cmp_backend") ~= "blink"
     end,

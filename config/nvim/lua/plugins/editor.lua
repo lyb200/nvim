@@ -219,7 +219,8 @@ return {
   -- 不适用（ssh -ttG 把 github.com 解析成 ~/.ssh/config 里的 IP，默认路由不匹配）。
   {
     "tpope/vim-fugitive",
-    url = "https://gh-proxy.com/https://github.com/tpope/vim-fugitive.git",
+    -- 镜像前缀统一由 config/mirror.lua 管理（默认 gh-proxy.com；NVIM_GH_MIRROR=direct 切直连）
+    url = require("config.mirror").url("tpope/vim-fugitive"),
     cmd = { "Git", "G", "Gdiffsplit", "Gread", "Gwrite", "Ggrep", "GMove", "GDelete", "GRename", "Glcd", "Glog", "GBrowse" },
   },
 

@@ -38,7 +38,7 @@ local palette = {
   gray   = "#928374",
   purple = "#C678DD",
   orange = "#fe8019",
-  -- 标题底色块已移到 config/markdown-render.lua，不在此定义。
+  -- 标题底色块原由 render-markdown 样式表管理（样式表与插件均已归档，插件 2027-01-01 整体停用），不在此定义。
 }
 
 -- 组名 -> 高亮属性
@@ -119,8 +119,8 @@ local function apply()
     vim.api.nvim_set_hl(0, name, spec)
   end
 
-  -- 标题底色块（RenderMarkdownH1Bg..H6Bg）统一归 config/markdown-render.lua 管理，
-  -- 这里不再重复覆盖，避免两套 ColorScheme 自动命令互相打架。
+  -- 标题底色块（RenderMarkdownH1Bg..H6Bg）原由 render-markdown 样式表管理，
+  -- 该样式表仍归档（插件 2027-01-01 整体停用并归档，见 plugins/markdown.lua）；这里仍不重复覆盖。
 end
 
 local group = vim.api.nvim_create_augroup("UserColorTweak", { clear = true })

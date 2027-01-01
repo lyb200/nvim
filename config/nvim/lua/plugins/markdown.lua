@@ -1,23 +1,19 @@
 return {
   ---------------------------------------------------------------------
-  -- 就地渲染：render-markdown.nvim —— 2026-12-24 已停用（不加载）
-  -- 原因：大文件 substitute 逐键重绘时，视口内数十个 extmark 的每帧绘制
-  -- 实测相关较大（现场 A/B：:RenderMarkdown disable 后改善明显）。
-  -- 颜色宏 \color{COLOR}{TEXT} 就地上色已改由 config/markdown-color.lua 的
-  -- 独立 extmark 模块负责，不再挂在本插件上。
-  -- 回滚：恢复下面 spec（去掉 enabled=false），并把 markdown-color 作为
-  -- custom_handlers 挂回，样式表见 config/markdown-render.lua；
-  -- 原状备份 markdown.lua.bak-1224。
+  -- 就地渲染已整体停用：render-markdown.nvim（2027-01-01，作者：WorkBuddy）
+  -- 原因：GUI 实测只要该 buffer 被渲染过，大文件 inccommand 替换预览
+  -- 逐键由约 130–190 ms 升至 0.47–1.65 s（约 6.8×）；且渲染后删 autocmd、
+  -- 清 extmark、conceallevel=0、运行时禁用均回不到基线，3000 行中等文件
+  -- 也有约 1.55× 放大。用户拍板整体停用（选项 b）。
+  -- 现状：spec 已删除，lazy-lock.json 无此条目；插件目录归档于
+  --   state\backup\20270101-0915\removed\render-markdown.nvim（含 .git）
+  -- 证据：archive\test\render-markdown-inccommand-perf-20270101.txt
+  -- 颜色宏 \color{COLOR}{TEXT} 仍由独立模块 config/markdown-color.lua 上色，
+  -- 不依赖本插件；queries 中 conceal 规则的清理保留（全局 conceallevel=0
+  -- 下无副作用）。
+  -- 回滚：把归档目录移回 data\nvim-data\lazy\，恢复备份的 markdown.lua
+  -- 与 lazy-lock.json 中 render-markdown.nvim 条目即可离线还原。
   ---------------------------------------------------------------------
-  {
-    "MeanderingProgrammer/render-markdown.nvim",
-    enabled = false,
-    ft = { "markdown" },
-    dependencies = {
-      "nvim-treesitter/nvim-treesitter",
-      "nvim-tree/nvim-web-devicons",
-    },
-  },
 
   ---------------------------------------------------------------------
   -- 就地渲染已移除（markview.nvim）
@@ -38,6 +34,12 @@ return {
   ---------------------------------------------------------------------
   {
     "sammaji/markdown-preview.nvim",
+    -- 2027-01-01（WorkBuddy）：锁定 v0.3.1（已装 commit 89c74770 即该 tag）。
+    -- 插件自带 build.lua，每次安装/更新都会联网下载服务端二进制，本机直连
+    -- GitHub release 易超时；锁 tag 后 :Lazy update 不会无意触发构建，二进制
+    -- 已归档于 state/vendor/markdown-preview.nvim/v0.3.1/ 可按需离线恢复。
+    -- 升级：显式改 tag → :Lazy update → 跑 scripts/upgrade-check.ps1 核验。
+    tag = "v0.3.1",
     cmd = { "MarkdownPreview", "MarkdownPreviewToggle", "MarkdownPreviewStop" },
     ft = { "markdown" },
     -- 不需要 build：插件自带 build.lua，lazy 会在安装/更新时自动跑
