@@ -1,0 +1,45 @@
+/* md-preview 导出/预览样式覆盖（2027-01-02，作者：WorkBuddy）
+   用途：去掉标题(h1-h6)左侧的彩色竖线（插件默认 border-left:3px），
+   仅影响 nvim-md-preview，通过 custom_css 在内置样式之后加载。
+   引用块(blockquote)的左竖线是 Markdown 语法本身的标记，保留不动。 */
+:is(#content,#slideBody) h1,
+:is(#content,#slideBody) h2,
+:is(#content,#slideBody) h3,
+:is(#content,#slideBody) h4,
+:is(#content,#slideBody) h5,
+:is(#content,#slideBody) h6 {
+  border-left: none;
+  padding-left: 0;
+}
+
+/* 段首缩进两字符（中文排版习惯，2027-01-02 增补）。
+   p:has(> img:only-child) 防止独立成段的图片被推出 2em；
+   p[align="center"] 防止居中段落被 text-indent 破坏居中。 */
+:is(#content,#slideBody) p {
+  text-indent: 2em;
+}
+:is(#content,#slideBody) p:has(> img:only-child),
+:is(#content,#slideBody) p[align="center"] {
+  text-indent: 0;
+}
+/* 引用块整体右移两字符（2027-01-02 用户澄清）：竖线与内容一起右移，
+   竖线到文字的间距（内置 padding-left）不变，块内段落不另设首行缩进。 */
+:is(#content,#slideBody) blockquote {
+  margin-left: 2em;
+}
+:is(#content,#slideBody) blockquote p {
+  text-indent: 0;
+}
+/* 松散列表（条目间有空行）的条目内容会包成 li>p，不缩进——
+   否则序号与内容之间出现 2em 大间隙（2027-01-02 用户反馈） */
+:is(#content,#slideBody) li p {
+  text-indent: 0;
+}
+
+/* 有序列表整体右移 1em（2027-01-02 用户要求"序号右移两个空格"：
+   序号字形宽，与圆点同位时观感上贴边；右移 1em 后序号落在正文起点视觉位）。
+   inside 定位与插件 DOM 不兼容（序号独占一行），故用 padding 方案，
+   悬挂缩进保持不变。无序列表圆点不动。 */
+:is(#content,#slideBody) ol {
+  padding-left: 3em;
+}

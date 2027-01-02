@@ -36,9 +36,10 @@ SendMode "Input"
 ;   代价是它只在你真正打字时才校准，所以下面第二条还留了手动兜底。
 ;
 ; 【其它注意】
-;   * 判定"是编辑器"靠进程名：neovide.exe。
-;     （nvim-qt.exe 已于 2027-01-01 随 qt 前端退役移除；恢复时把进程名加回
-;     EditorApps 与 Ctrl+L 的 #HotIf，原文备份在
+;   * 判定"是编辑器"靠进程名：neovide.exe、nvim-qt.exe。
+;     （2027-01-01 上午随新版 qt 退役移除过 nvim-qt.exe，同日 21:10 恢复：
+;     C:\nvim\bin\nvim-qt.exe 仍是旧版 0.9 nvim 的 GUI 入口，不再自动切英文态
+;     会导致首页 f/p/r/t 等字母键被中文输入法预编辑吞掉。原文备份在
 ;     state\backup\20270101-1055\qt-retire\launchers\）
 ;     在 Windows Terminal 里跑 nvim 不适用，需要的话把进程名加进 EditorApps。
 ;   * Chromium 内核程序（豆包客户端、Edge 等）里豆包显示"已禁用输入法"，
@@ -55,7 +56,7 @@ SendMode "Input"
 AutoEnglishInEditor := true
 
 ; 判定为"编辑器"的进程名，可自行增删
-EditorApps := ["neovide.exe"]
+EditorApps := ["neovide.exe", "nvim-qt.exe"]
 
 ; 中英切换键的按住时长（毫秒）。豆包对瞬时按下抬起有时不认，要按住几十毫秒
 SwitchHoldMs := 60
@@ -404,14 +405,14 @@ lastEsc := 0
 }
 
 
-; ============ 五、Neovide 里的 Ctrl+L ============
-; 部分图形前端（至少 Neovide）在 Windows 上会把 Ctrl+L 解码成回车 0x0D 送给 Neovim，
+; ============ 五、Neovide / nvim-qt 里的 Ctrl+L ============
+; 部分图形前端（Neovide、nvim-qt）在 Windows 上会把 Ctrl+L 解码成回车 0x0D 送给 Neovim，
 ; 于是 Neovim 收到的是 <CR>，任何 <C-l> 映射都失效。
 ; 这里在编辑器窗口内把 Ctrl+L 拦下，直接发一个右方向键。
 ; 代价：普通模式下 Ctrl+L 的"重绘屏幕"也会变成右移。
 ; 其它程序（记事本、浏览器等）里 Ctrl+L 保持原样。
 
-#HotIf WinActive("ahk_exe neovide.exe")
+#HotIf WinActive("ahk_exe neovide.exe") || WinActive("ahk_exe nvim-qt.exe")
 ^l:: Send("{Right}")
 #HotIf
 

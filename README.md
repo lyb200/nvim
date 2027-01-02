@@ -127,9 +127,13 @@ D:\neovim\
 │   ├── init.lua
 │   ├── lua\config\         options / keymaps / autocmds / lazy / whichkey_spec
 │   │                       livepreview / runner / functions / mirror（GitHub 镜像适配）
+│   │                       md-export.lua（<leader>me 导出适配层，2027-01-02）
 │   ├── lua\plugins\        ui / editor / files / lsp / treesitter / markdown / tools
 │   ├── mkdp-theme.css      markdown-preview 浏览器预览主题覆盖（引用竖线/分割线灰色；表格横向占满规则）
-│   └── scripts\live-server.js
+│   ├── md-preview.css      nvim-md-preview 预览/导出样式覆盖（引用块顶格，2027-01-02）
+│   └── scripts\            nvim 运行时直接调用的随附脚本（与仓根 scripts\ 运维脚本职责不同）
+│       ├── live-server.js
+│       └── stamp_pdf.py    PDF 页眉页脚盖印（pypdf + reportlab）
 ├── docs\                   ★ 交接文档（进 git）
 │   ├── STATUS.md           项目状态交接（新会话先读）
 │   ├── 改动守则.md         动手前/后的自查清单与文档署名规则
@@ -261,7 +265,7 @@ gcc -municode -mwindows -O2 -Wall -o launchers\neovidefocus.exe build\neovidefoc
 
 ## 插件与懒加载（lazy.nvim）
 
-- 锁文件 `config\nvim\lazy-lock.json` 记录 **60 个插件**（2027-01-01 P2-8 实测；相较 2026-12-31 移除闲置的 `telescope-file-browser.nvim`、`telescope-project.nvim`，2027-01-01 整体停用 `render-markdown.nvim`——其渲染过的 buffer 会使大文件 inccommand 替换预览变慢约 6.8 倍，并于同日 P2-8 审计移除无键位入口的 `neogit`+`diffview.nvim`、`nvim-spectre`）；插件实体在 `D:\neovim\data\nvim-data\lazy\`
+- 锁文件 `config\nvim\lazy-lock.json` 记录 **61 个插件**（2027-01-02 新增 `ywsrock/nvim-md-preview`，由 60 增至 61；2027-01-01 P2-8 相较 2026-12-31 移除闲置的 `telescope-file-browser.nvim`、`telescope-project.nvim`，2027-01-01 整体停用 `render-markdown.nvim`——其渲染过的 buffer 会使大文件 inccommand 替换预览变慢约 6.8 倍，并于同日 P2-8 审计移除无键位入口的 `neogit`+`diffview.nvim`、`nvim-spectre`）；插件实体在 `D:\neovim\data\nvim-data\lazy\`
 - 声明按用途拆成 10 个文件（`config\nvim\lua\plugins\`），配置逻辑在 `config\` 里，两边职责分开
 
 | 声明文件 | 主要内容 |
@@ -272,7 +276,7 @@ gcc -municode -mwindows -O2 -Wall -o launchers\neovidefocus.exe build\neovidefoc
 | `lsp.lua` | `nvim-lspconfig`、`mason`、`conform`、`nvim-cmp` + 5 个源（回退后端，默认 blink；切回前须先 `:Lazy install`，见「回退」）、`LuaSnip`、`friendly-snippets` |
 | `blink.lua` | `blink.cmp`（补全后端，与 cmp 二选一，由 `config\cmp_backend.lua` 切） |
 | `treesitter.lua` | `nvim-treesitter`、`rainbow-delimiters`、`ts-context-commentstring`、`ts-autotag` |
-| `markdown.lua` | `markdown-preview`（锁 tag `v0.3.2`）、`vim-table-mode`、`bullets.vim`、`nvim-treesitter` |
+| `markdown.lua` | `markdown-preview`（锁 tag `v0.3.2`）、`nvim-md-preview`（`<leader>me` PDF 导出；二进制 v0.12.0 归档 + 启动兜底）、`vim-table-mode`、`bullets.vim`、`nvim-treesitter` |
 | `tools.lua` | `vim-matchup`、`outline`、`vim-startuptime`、`copilot.vim`（`InsertEnter` 触发）、`vim-translator`、`vim-bbye`、`numb`、`vim-repeat`、`vim-rhubarb` |
 | `harpoon.lua`、`ime.lua` | `harpoon`（clone 地址走 `config\mirror.lua`）、`neov-ime`（锁 commit `d4e0304`，锁外归档；仅 Neovide 加载） |
 
@@ -460,11 +464,29 @@ treesitter 装完要重启一下。
 | 符号大纲 | `<leader>lo`（Outline） |
 | 全文搜索 | `<leader>ft` |
 | 就地渲染 markdown | 无（`render-markdown.nvim` 于 2027-01-01 整体停用并归档，编辑页内不渲染表格/标题等；浏览器预览见 `<leader>mp`）；颜色宏 `\color{COLOR}{TEXT}` 仍由独立 extmark 模块上色 |
-| 浏览器预览 | `<leader>mp` |
+| 浏览器预览 | `<leader>mp`（sammaji/markdown-preview.nvim，中文排版样式见 `mkdp-theme.css`） |
+| 导出 PDF / Slides | `<leader>me`（命令行预填 `1`：回车=PDF，删 `1` 输 `2`=slides，Esc 取消；详见下方专节） |
 | 按 `,` 看 markdown 片段 | 插入模式按 `,` 停一下，会弹提示（标题、表格、颜色、居中图片等） |
 
 `,1`..`,6`（标题）、`,t2`..`,t6`（表格）、`,C`+颜色字母，这些只在
 markdown / text / gitcommit / pandoc 里生效，而且是 buffer 局部，不影响别的文件打字。
+
+### Markdown 预览与 PDF 导出（2027-01-02，作者：WorkBuddy）
+
+| 入口 | 行为 |
+|---|---|
+| `<leader>mp` | `sammaji/markdown-preview.nvim` 浏览器预览；中文排版习惯（段首 2em、引用块顶格、有序列表右移等）由 `config\nvim\mkdp-theme.css` 控制 |
+| `<leader>me` | `ywsrock/nvim-md-preview` 导出；命令行预填 `1`，回车即 PDF，删 `1` 输 `2` 导出 slides，Esc 取消；确认后命令行提示自动清空 |
+
+配套文件与职责：
+
+- `config\nvim\lua\plugins\markdown.lua`：声明两个预览插件；`nvim-md-preview` 设 `docx_engine = "none"`（PDF 走本机 Edge 无头打印，不下载 pandoc/Typst；DOCX/HTML/EPUB 需改回 `"pandoc"`），`custom_css` 指向 `md-preview.css`，`init` 负责运行期二进制缺失时从 `state\vendor` 回填。
+- `config\nvim\lua\config\md-export.lua`：`md-export.lua` 导出适配层——预处理图片路径（staging 副本写到 `cache\nvim\md-export\`）、等待服务就绪、Python 解释器动态探测、回调异步盖印页眉页脚、输入提示清除。
+- `config\nvim\md-preview.css`：预览与导出共用的样式覆盖（去标题竖线、引用块 `text-indent:0` 等）。
+- `config\nvim\scripts\stamp_pdf.py`：用 `pypdf + reportlab` 给导出 PDF 盖印页眉（文档标题＝去扩展名的文件名，过长按页宽截断）与页脚（第 X 页 / 共 N 页），写同目录唯一临时文件并原子替换，异常时清理不留残留；缺依赖时只发 WARN、保留未盖章 PDF。依赖装在稳定系统 Python `C:\Python3`（3.9，pypdf + reportlab 4.x；reportlab 5.x 需 3.10+），探测顺序为 `vim.g.md_export_python` → `py -3` → `python` → 常见系统 Python 动态发现，不依赖任何 agent 沙箱内部路径；**不把 chocolatey 的 `C:\ProgramData\chocolatey\bin\python.exe` 当候选**（2027-01-02 实测那是 MinGW 的 shim，指向 `libpython3.9.dll`，连 pip 都没有）。
+- **两处 `scripts\` 职责区分**：`config\nvim\scripts\` 放 nvim 运行时按 `stdpath("config")` 直接调用的随附脚本（`live-server.js`、`stamp_pdf.py`）；仓根 `scripts\` 放运维/自检/部署辅助脚本（`config-check`、`upgrade-check`、`install-plugins` 等，进 git）。
+
+**已知限制（Edge 打印引擎）**：导出 PDF 视觉正常，但中文复制/检索会得到康熙部首码位（如 `⽤`、`⽂`、`⼀`，U+2F00–U+2FDF），源于字体子集 ToUnicode 映射，改 CSS 无法解决；需要可复制文字时须改用 pandoc/Typst 引擎（`docx_engine = "pandoc"`，会增加约几十 MB 下载）。
 
 ## 出问题怎么查
 
@@ -534,8 +556,8 @@ C 盘旧配置完全没动，删掉 `D:\neovim` 也不影响它继续用。
 
 ### 恢复非 git 二进制产物（state/vendor，作者：WorkBuddy，2027-01-01 补）
 
-- 台账 `state\vendor\manifest.json` 登记 `blink.cmp` v1.10.2 的 `libblink_cmp_fuzzy.dll` 与 `markdown-preview.nvim` v0.3.2 的 `markdown-preview-win.exe`（运行期路径、归档路径、SHA-256、还原提示），归档副本在 `state\vendor\<插件>\<版本>\`，说明见 `state\vendor\README.md`。
-- 运行期文件缺失或被清空时：先 `:Lazy install`（或 `scripts\install-plugins.ps1`）把插件仓库装回并切到固定 tag，再把归档副本复制回运行期路径，最后跑 `scripts\upgrade-check.ps1` 确认哈希通过。
+- 台账 `state\vendor\manifest.json` 登记 3 项：`blink.cmp` v1.10.2 的 `libblink_cmp_fuzzy.dll`、`markdown-preview.nvim` v0.3.2 的 `markdown-preview-win.exe`、`nvim-md-preview` v0.12.0 的 `nvim-md-preview.exe`（运行期路径、归档路径、SHA-256、还原提示），归档副本在 `state\vendor\<插件>\<版本>\`，说明见 `state\vendor\README.md`；git 跟踪副本 `docs\vendor-manifest.json` 与台账 byte 级一致。
+- 运行期文件缺失或被清空时：先 `:Lazy install`（或 `scripts\install-plugins.ps1`）把插件仓库装回并切到固定 tag，再把归档副本复制回运行期路径，最后跑 `scripts\upgrade-check.ps1` 确认哈希通过（`vendor binaries - 3/3 runtime + archive sha256 ok`）。`blink.cmp` 与 `nvim-md-preview` 另有 spec `init` 启动兜底自动回填；`markdown-preview.nvim` 的 `init` 同理。
 
 ### 手动恢复 neov-ime.nvim（锁外插件，作者：WorkBuddy，2027-01-01 补）
 

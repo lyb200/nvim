@@ -46,6 +46,19 @@ return {
     cmd = { "MarkdownPreview", "MarkdownPreviewToggle", "MarkdownPreviewStop" },
     ft = { "markdown" },
     -- 不需要 build：插件自带 build.lua，lazy 会在安装/更新时自动跑
+    -- 兜底（2027-01-02）：:Lazy sync 的 git clean 会把未跟踪的服务端二进制
+    -- app/bin/markdown-preview-win.exe 洗掉，:MarkdownPreview 随即尝试联网
+    -- 下载（直连 GitHub 必失败，预览失效）。每次启动前从离线归档回填。
+    init = function()
+      local exe = vim.fn.stdpath("data") .. "/lazy/markdown-preview.nvim/app/bin/markdown-preview-win.exe"
+      if vim.fn.filereadable(exe) == 0 then
+        local src = "D:/neovim/state/vendor/markdown-preview.nvim/v0.3.2/markdown-preview-win.exe"
+        if vim.fn.filereadable(src) == 1 then
+          vim.fn.mkdir(vim.fn.fnamemodify(exe, ":h"), "p")
+          vim.fn.writefile(vim.fn.readfile(src, "b"), exe, "b")
+        end
+      end
+    end,
     opts = {
       theme = "dark",
       -- 覆盖官方默认主题里偏红的边线（引用竖线 / 分割线 / 页面边缘指示线），
@@ -68,6 +81,67 @@ return {
       },
     },
     -- <leader>mp / <leader>mT 由 whichkey_spec.lua 统一建
+  },
+
+  ---------------------------------------------------------------------
+  -- Markdown 导出 PDF/预览：ywsrock/nvim-md-preview（2027-01-02，作者：WorkBuddy）
+  -- 试用期安装，验证"md → PDF"效果；不行则卸载，恢复 markdown.lua.bak-0102-mdpreview。
+  -- 安装方式：仓库经 gh-proxy 预克隆；二进制 v0.12.0 经 gh-proxy 预下载至
+  --   data\nvim-data\nvim-md-preview\nvim-md-preview.exe（直连 GitHub 会超时，
+  --   故不设 build 钩子，避免 :Lazy 更新时无意直连下载）。
+  -- docx_engine="none"：暂不下载 pandoc/Typst（约几十 MB），PDF 走 Edge 无头
+  --   打印（browser 引擎，Windows 自带 Edge）；DOCX/HTML/EPUB 导出需改回
+  --   docx_engine="pandoc" 才可用。
+  ---------------------------------------------------------------------
+  {
+    "ywsrock/nvim-md-preview",
+    -- 只列 MdPreview* 原生命令：MarkdownPreview 系别名不再作为 lazy 触发器，
+    -- 避免 <leader>mp（:MarkdownPreview）把本插件和 sammaji 一起加载（2027-01-02）
+    cmd = {
+      "MdPreview", "MdPreviewStop", "MdPreviewDiff",
+      "MdPreviewExport", "MdPreviewInfo", "MdPreviewInstall",
+    },
+    -- 兜底（2027-01-02）：运行期二进制不在 git 跟踪范围，换机/清理后可能缺失；
+    -- 启动时从 state/vendor 离线归档回填（归档与 SHA-256 见 manifest.json）。
+    init = function()
+      local exe = vim.fn.stdpath("data") .. "/nvim-md-preview/nvim-md-preview.exe"
+      if vim.fn.filereadable(exe) == 0 then
+        local vendor = vim.fn.fnamemodify(vim.fn.stdpath("state"), ":h") .. "/vendor"
+        local src = vendor .. "/nvim-md-preview/v0.12.0/nvim-md-preview.exe"
+        if vim.fn.filereadable(src) == 1 then
+          vim.fn.mkdir(vim.fn.fnamemodify(exe, ":h"), "p")
+          vim.fn.writefile(vim.fn.readfile(src, "b"), exe, "b")
+        end
+      end
+    end,
+    config = function()
+      require("md_preview").setup({
+        -- 显式带 .exe：默认值无扩展名，Windows 下依赖 CreateProcess 兜底，写明更稳
+        binary = vim.fn.stdpath("data") .. "/nvim-md-preview/nvim-md-preview.exe",
+        -- 兼容 markdown-preview.nvim 惯例：g:md_preview_auto_open=0 时不自动开浏览器
+        auto_open = vim.g.md_preview_auto_open ~= 0,
+        -- 去掉标题左侧竖线 + 段首缩进两字符的覆盖样式（见 md-preview.css）
+        custom_css = vim.fn.stdpath("config") .. "/md-preview.css",
+        -- 诊断日志（2027-01-02）：记录启动/停止/导出成败与二进制 stderr。
+        -- 导出失败的技术详情只经 _on_export_done 一闪而过，落盘才能离线排查
+        -- 本机展开：D:/neovim/state/nvim-data/md-preview.log（stdpath('state')
+        -- 自带 nvim-data 层，不是 D:/neovim/state/md-preview.log）
+        log_file = vim.fn.stdpath("state") .. "/md-preview.log",
+        export = {
+          docx_engine = "none", -- 试用期不下载 pandoc，见上方注释
+        },
+      })
+      -- 删除本插件在 plugin/*.lua 里无条件注册的全局别名命令，把
+      -- :MarkdownPreview/:MarkdownPreviewStop/:MarkdownPreviewToggle 让回给
+      -- sammaji/markdown-preview.nvim（它的同名命令是 buffer-local，仅作用于
+      -- markdown buffer，不受这里的全局删除影响）。
+      -- 本插件的预览/导出一律走 MdPreview 系命令（md-export.lua 适配层同）。
+      -- 若删除时不读本注释：全局命令删除只影响"非 markdown buffer 里直接
+      -- 敲 :MarkdownPreview"的场景，行为可接受（本插件也不支持非 md 文件）。
+      for _, name in ipairs({ "MarkdownPreview", "MarkdownPreviewStop", "MarkdownPreviewToggle" }) do
+        pcall(vim.api.nvim_del_user_command, name)
+      end
+    end,
   },
 
   ---------------------------------------------------------------------

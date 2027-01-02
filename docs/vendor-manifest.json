@@ -17,6 +17,14 @@
       "archive_path": "state/vendor/markdown-preview.nvim/v0.3.2/markdown-preview-win.exe",
       "sha256": "36a6fc1f2e7c283b7b65fa8725656e5a8f8a05411a715adf32fe0b9439211ae5",
       "restore": "复制 archive_path 到 runtime_path；插件 build.lua 若清空 app/bin 可直接离线恢复（v0.3.1 归档保留作回滚）"
+    },
+    {
+      "plugin": "nvim-md-preview",
+      "version": "v0.12.0",
+      "runtime_path": "data/nvim-data/nvim-md-preview/nvim-md-preview.exe",
+      "archive_path": "state/vendor/nvim-md-preview/v0.12.0/nvim-md-preview.exe",
+      "sha256": "46ce24431297e508c8932e677004723a85a76bff12fe327e75db1d6d91eb5c40",
+      "restore": "复制 archive_path 到 runtime_path；二进制 v0.12.0 与插件版本绑定，升级时经 gh-proxy 下载新二进制校验后同步更新本条"
     }
   ]
 }

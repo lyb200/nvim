@@ -17,6 +17,20 @@ return {
   cond = function()
     return require("config.cmp_backend") == "blink"
   end,
+  -- 兜底（2027-01-02）：:Lazy sync 会 git clean 掉未跟踪文件，把手动放置的
+  -- target/release/libblink_cmp_fuzzy.dll 洗掉，启动即报
+  -- "No fuzzy matching library found!"。每次启动前从离线归档回填。
+  -- version 文件按上方约定保持不存在（缺失 = 用户手动放二进制的信号）。
+  init = function()
+    local dll = vim.fn.stdpath("data") .. "/lazy/blink.cmp/target/release/libblink_cmp_fuzzy.dll"
+    if vim.fn.filereadable(dll) == 0 then
+      local src = "D:/neovim/state/vendor/blink.cmp/v1.10.2/libblink_cmp_fuzzy.dll"
+      if vim.fn.filereadable(src) == 1 then
+        vim.fn.mkdir(vim.fn.fnamemodify(dll, ":h"), "p")
+        vim.fn.writefile(vim.fn.readfile(src, "b"), dll, "b")
+      end
+    end
+  end,
   dependencies = { "L3MON4D3/LuaSnip", "rafamadriz/friendly-snippets" },
   config = function()
     local luasnip = require("luasnip")

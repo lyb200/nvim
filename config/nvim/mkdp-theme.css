@@ -178,3 +178,49 @@
     color: #0969da;
   }
 }
+
+/* ------------------------------------------------------------------
+ * 中文排版习惯（2027-01-02）：与 nvim-md-preview 的 md-preview.css 对齐
+ *
+ * 段首缩进两字符；以下例外不缩进：独立成段的图片（避免图片被推出 2em）、
+ * 居中段（text-indent 会破坏居中）、引用块内段落（引用块整体右移，见下）、
+ * 列表条目内段落（松散列表的 li>p，否则序号与内容之间出现 2em 间隙）、
+ * 表格单元格内段落、目录（toc）内段落。
+ *
+ * 引用块（2027-01-02 用户澄清）：把竖线连同内容一起向右空两字符，
+ * 竖线与文字的距离（内置 padding-left）保持不变，块内段落不另设首行缩进。
+ * 用 margin-left: 2em 实现，不动 border-left / padding-left。
+ *
+ * 有序列表整体右移 1em（默认 padding-left:2em → 3em）：序号字形宽，
+ * 与无序列表圆点同位时观感贴边，右移后与圆点观感对齐；
+ * inline 定位（list-style-position:inside）在此 DOM 下会让序号独占一行，故用 padding。
+ * ------------------------------------------------------------------ */
+.markdown-body p {
+  text-indent: 2em;
+}
+.markdown-body p:has(> img:only-child),
+.markdown-body blockquote p,
+.markdown-body li p,
+.markdown-body table p,
+.markdown-body .table-of-contents p {
+  text-indent: 0;
+}
+/* 引用块整体右移两字符：竖线与内容一起右移，竖线到文字的间距不变 */
+.markdown-body blockquote {
+  margin-left: 2em;
+}
+/* 居中段：本文件上方的 justify 规则（.markdown-body p）会盖掉 HTML align="center"
+   的 UA 默认居中，这里显式恢复居中并清掉首行缩进；text-align-last 一并设
+   center，否则继承的 left 会把单行/末行拉回左边。 */
+.markdown-body p[align="center"] {
+  text-indent: 0;
+  text-align: center;
+  text-align-last: center;
+}
+.markdown-body ol {
+  padding-left: 3em;
+}
+/* toc 是导航，不受有序列表右移影响（内置 .table-of-contents > ol 的 padding-left:0 保持） */
+.markdown-body .table-of-contents ol {
+  padding-left: 0;
+}

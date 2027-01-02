@@ -98,6 +98,8 @@ local act_n = {
   { "<leader>mt", "<cmd>TableModeToggle<cr>", "tab mode toggle" },
   { "<leader>mr", "<cmd>RenumberList<cr>", "重排有序编号" },
   { "<leader>mx", "<cmd>ToggleCheckbox<cr>", "切换勾选框" },
+  -- 2027-01-02（WorkBuddy）：nvim-md-preview 导出入口（适配层 config/md-export.lua）
+  { "<leader>me", '<cmd>lua require("config.md-export").export()<cr>', "导出 PDF/幻灯片" },
 
   -- r：替换 / 运行
   -- 2027-01-01（WorkBuddy）：rp/rw/rf 三项原绑 require('spectre')，随 nvim-spectre

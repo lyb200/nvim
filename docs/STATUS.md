@@ -3,7 +3,7 @@
 > **新会话请先读这个文件。** 它记录这套 Neovim + 输入法环境"现在是什么状态、为什么是这样、哪些是已证实的、哪些还没解决"。
 > 配套文档：`D:\neovim\README.md`（安装、目录树、插件与键位、性能、回退、git 部署边界；2026-12-30 从 `docs\` 移到仓根）。
 > 操作日志：`D:\neovim\docs\工作记录.md`（每次实际做了什么、结论与证据、遗留事项，按时间倒序）。
-> 最后更新：2026-12-28
+> 最后更新：2027-01-02（本节新增 Markdown 导出项由 WorkBuddy 补记，旧段落归属不可考）
 
 > **署名约定（用户 2026-12-30 要求，强制）**：`docs\` 下由多个 agent 共同维护，本文件与另三份文档一样，**每个新增小节或改动的段落都要标作者**（`豆包` 或 `WorkBuddy`）；引用别人写的内容要注明来源与「是否已复核」。未标作者的旧段落归属不可考，不要当既定事实。细则见 `docs\改动守则.md`「文档署名」。
 
@@ -217,7 +217,7 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 | `config/markdown-render.lua` | **2027-01-01 已随 render-markdown.nvim 移除归档**（作者：WorkBuddy，P0-3 决定）：原为 render-markdown 内置样式表（H1–H6 前景/背景、行内代码、复选框、粗斜体），2026-12-24 插件停用后已不被 `plugins/markdown.lua` 合并；现文件仍归档于 `state\backup\20270101-0841\removed\`，原 spec 存档于同备份目录的 `markdown.lua`；插件本体曾于 2027-01-01 短暂恢复为**仅表格预览**，同日因大文件 inccommand 替换预览实测变慢约 6.8 倍（见 `archive\test\render-markdown-inccommand-perf-20270101.txt`）已**整体停用**，插件目录归档于 `state\backup\20270101-0915\removed\`（含 `.git`），样式表不恢复。 |
 | `queries/markdown_inline/highlights.scm` | **整份覆盖** runtime 的同类文件（无 `; extends`）。两处改动：① `full_reference_link` / `collapsed_reference_link` / `shortcut_link` 的 `[` `]` 不再 `conceal ""`（笔记里 `[桂林古本·太阳病篇6.24]` 这类出处标注被解析成 shortcut_link，原查询把方括号隐藏了）；② `emphasis_delimiter`（粗体 `**`、斜体 `*` 定界符）从 conceal 组移除，星号外壳始终保留显示，内部加粗/斜体由 `@markup.strong`/`@markup.italic` 负责。③ 2027-01-01（作者：WorkBuddy）清掉全部 `#set! conceal` 规则（行内代码反引号、行内链接/图片定界符与 URL、HTML 实体）：当时为 render-markdown 仅表格预览清理（渲染态 `conceallevel=3` 只服务表格对齐）；同日稍后插件整体停用，此清理保留（全局 `conceallevel=0` 下无副作用，将来若恢复表格渲染也不会连带隐藏这些内容）。**为何不改成 `; extends`（2026-12-22 评估）**：`extends` 只把本地查询与 base 合并（treesitter.txt 293-297），不提供移除/撤销 base 已有匹配与 `#set!` 指令的机制；本配置三处自定义恰好是**取消 runtime 默认隐藏/替换**，extends 合并后 base 的 conceal 仍命中同一节点，外壳会重新被隐藏，故维持整体替换。**注意：Neovim 大版本升级后此文件不会自动跟新，需重新对照 runtime 版本比较一次。** |
 
-**升级核验脚本（2027-01-01 新增，作者：WorkBuddy）**：`scripts\upgrade-check.ps1` + `upgrade-check.lua`（只读，`XDG_STATE` 用临时目录、跑完删除，不碰 `last.vim`）检查 11 项：内核 ≥ 0.13.0、启动期 `vim.deprecate` 弃用提示（配置自身来源 FAIL，仅第三方插件来源 WARN）、`lazy-lock.json` 60 项与 git HEAD 一致、锁外目录恰为 7 个（6 个 cmp 回退 + `neov-ime.nvim`）、三个固定版本断言（期望 tag 从 `state\vendor\manifest.json` 登记的 version 读取——2027-01-01 起单一来源，blink `v1.10.2`、markdown-preview `v0.3.2`；neov-ime `d4e0304` 硬编码）、`state\vendor\manifest.json` 二进制运行期+归档双哈希、treesitter 20 个 parser、picker 双后端切换、cmp 回退链。当前实测 **10 PASS + 0 FAIL + 1 WARN**：`bufferline.nvim` 启动期 61 次调用 `vim.F.if_nil`（替代 `vim.nonnil`，0.15 移除），属插件上游问题。`config-check.ps1` 同步新增 vendor 哈希校验（16 个模块 + vendor 2/2）。
+**升级核验脚本（2027-01-01 新增，作者：WorkBuddy）**：`scripts\upgrade-check.ps1` + `upgrade-check.lua`（只读，`XDG_STATE` 用临时目录、跑完删除，不碰 `last.vim`）检查 11 项：内核 ≥ 0.13.0、启动期 `vim.deprecate` 弃用提示（配置自身来源 FAIL，仅第三方插件来源 WARN）、`lazy-lock.json` 61 项与 git HEAD 一致（2027-01-02 新增 `nvim-md-preview`，作者：WorkBuddy；此前为 60 项）、锁外目录恰为 7 个（6 个 cmp 回退 + `neov-ime.nvim`）、三个固定版本断言（期望 tag 从 `state\vendor\manifest.json` 登记的 version 读取——2027-01-01 起单一来源，blink `v1.10.2`、markdown-preview `v0.3.2`；neov-ime `d4e0304` 硬编码）、`state\vendor\manifest.json` 二进制运行期+归档双哈希（2027-01-02 起 3 项，含 `nvim-md-preview` v0.12.0）、treesitter 20 个 parser、picker 双后端切换、cmp 回退链。当前实测 **10 PASS + 0 FAIL + 1 WARN**：`bufferline.nvim` 启动期 61 次调用 `vim.F.if_nil`（替代 `vim.nonnil`，0.15 移除），属插件上游问题。`config-check.ps1` 同步新增 vendor 哈希校验（16 个模块 + vendor 3/3）。
 
 **两个最容易搞混的事实**
 
@@ -352,6 +352,21 @@ FindWindow("Shell_TrayWnd") -> FindWindowEx(..., "TrayNotifyWnd") -> FindWindowE
 - 备份（同目录）：`autocmds.lua.bak-1220e`、`options.lua.bak-1220e`（options 实际未改，备份冗余留档）。回滚：还原备份，或把局部 `linebreak` 改回 `true`。
 - 代价：关掉 linebreak 后英文长词可能在词内被折断；本配置以中文笔记为主，可接受。
 - 生效前提：改配置后需重启 nvim（或重 source autocmds.lua 并重触发 FileType），已打开的旧缓冲不会自动套用新局部选项。
+
+### 7.2.4 Markdown 预览与 PDF 导出（2027-01-02，作者：WorkBuddy）
+
+**现状**：`<leader>mp` 仍走 `sammaji/markdown-preview.nvim` 浏览器预览；新增 `<leader>me` 走 `ywsrock/nvim-md-preview` 导出（命令行预填 `1`，回车=PDF，删 `1` 输 `2`=slides，Esc 取消；确认后提示行延后 100ms 补清，真实 Neovide 实测通过）。`lazy-lock.json` 61 项中仅新增此插件，13 项顺带升级已回退至 git HEAD（`:Lazy restore` 对齐）。
+
+| 文件 | 职责 |
+|---|---|
+| `config\nvim\lua\plugins\markdown.lua` | 两个预览插件的 spec；`nvim-md-preview` 设 `docx_engine = "none"`、`custom_css = md-preview.css`、`log_file = stdpath('state')/md-preview.log`（本机 `D:\neovim\state\nvim-data\md-preview.log`），`init` 在二进制缺失时从 `state\vendor` 回填 |
+| `config\nvim\lua\config\md-export.lua` | `<leader>me` 导出适配层：图片路径 staging（本机 `D:\neovim\cache\nvim\md-export\`）、服务就绪等待、Python 探测、异步盖印、提示清除 |
+| `config\nvim\md-preview.css` | 预览与导出共用样式覆盖（标题去竖线、引用块顶格） |
+| `config\nvim\scripts\stamp_pdf.py` | pypdf+reportlab 盖印页眉（文档标题＝去扩展名的文件名，长名按页宽截断）与页码；同目录唯一临时文件原子替换，异常清理无残留 |
+
+**依赖与归档**：运行期二进制 `data\nvim-data\nvim-md-preview\nvim-md-preview.exe`（v0.12.0，2.7 MB）与盖印依赖同属非 git 运行期产物——前者已归档 `state\vendor\nvim-md-preview\v0.12.0\`，SHA-256 `46ce2443…` 同步登记 `state\vendor\manifest.json` 与 git 副本 `docs\vendor-manifest.json`（vendor 3/3）；后者装在稳定系统 `C:\Python3`（3.9，pypdf 6.21.4 + reportlab 4.5.1；reportlab 5.x 需 3.10+），`md-export.lua` 不写死任何 agent 沙箱路径，按 `vim.g.md_export_python` → `py -3` → `python` → 常见系统 Python 动态发现并探测依赖，缺失时仅 WARN 跳过盖印（候选表已剔除 chocolatey 的 `python.exe`——本机实测为 MinGW shim、指向 `libpython3.9.dll`、无 pip，探不过）。`config\nvim\scripts\` 为 nvim 运行时随附脚本，仓根 `scripts\` 为运维自检脚本，职责不同。
+
+**已知限制（已实测，不改配置可解不了）**：Edge 打印引擎字体子集 ToUnicode 映射导致 PDF 中文复制/检索得到康熙部首码位（如 `⽤`、`⽂`、`⼀`，U+2F00–U+2FDF；585 页样本前 20 页 2707 处），视觉与打印完全正常；要可复制文字需改 `docx_engine = "pandoc"` 走 pandoc/Typst，代价是几十 MB 下载，当前有意关闭。**卸载回滚**：`lazy-lock.json` 去掉 `nvim-md-preview` 行 → `:Lazy restore` → 删 `data\nvim-data\nvim-md-preview\` 与 `state\vendor\nvim-md-preview\`，并还原 `markdown.lua`、`whichkey_spec.lua` 对应增补。
 
 ### 7.3 列表续行与有序列表重排（2026-12-18）
 
@@ -587,7 +602,7 @@ while (-not ([System.Diagnostics.Process]::GetProcessesByName('neovide'))) { Sta
     - 冗余惰性脚本 `D:\neovim\archive\neovide-ctrl-l.ahk`：内容与主 `输入法.ahk` 第五节完全重复，不在启动项、不运行，可删。`archive\old-scripts\` 下另有同名备份。
     - `.md` 双击关联（2027-01-01 已修，**已应用生效**）：原 UserChoice ProgId=`Applications\neovide.exe`、命令为裸 `"D:\neovim\neovide\neovide.exe" "%1"`（不设 XDG 会回退 AppData 旧 0.9 配置，与 12-19 修过的隐患同类）。`launchers\md-open-with-neovide.reg` 把该命令改走 `neovide-file.vbs` 包装，原值备份 `archive\test\md-assoc-backup-20270101.txt`。2027-01-01 11:20 豆包实测：`Applications\neovide.exe`（供 .md）与 `Applications\nvim-qt.exe`（供 .txt 与 `.vim`）的命令均已是 vbs 包装——`.vim` 双击也走 Neovide，属 qt 退役后的附带变化。
     - qt 兜底脚本/快捷方式（2027-01-01 已随 qt 退役移除）：`nvim-qt.cmd`、`nvim-qt.vbs`、`focus-or-launch.ps1`、`launch-focus.vbs`、`launch-helper.vbs`、`win-n.vbs`、`nvimfocus.exe`、`nvim-qt\` 本体、任务栏 `nvim-qt.lnk`/`nvim-qt (2).lnk`，全套归档 `state\backup\20270101-1055\qt-retire\`；桌面无 qt 快捷方式（此前记录的 `Neovim 0.12 nvim-qt.lnk` 已不存在）。
-    - 主 `输入法.ahk` 的 `EditorApps` 与第五节 `#HotIf`（2027-01-01 已清理）：已去掉 `nvim-qt.exe` 条目，仅保留 `neovide.exe`；恢复方法与原文备份见 AHK 内注释与 `state\backup\20270101-1055\qt-retire\launchers\`。
+    - 主 `输入法.ahk` 的 `EditorApps` 与第五节 `#HotIf`：上午随 qt 退役去掉了 `nvim-qt.exe`，**2027-01-01 21:10 已恢复**为 `["neovide.exe", "nvim-qt.exe"]`（旧版 0.9 仍以裸 `C:\nvim\bin\nvim-qt.exe` 为入口，缺它会导致首页 f/p/r 被中文输入法预编辑吞掉）；备份 `state\backup\20270101-2110\输入法.ahk`，退役前原文见 `state\backup\20270101-1055\qt-retire\launchers\`。
 
 13. **Neovide 启动报 `Invalid method: nvim_exec2` 已修复（2026-12-18）**：
     - **报错根因**：任务栏固定的 `neovide.lnk` 原本裸指向 `D:\neovim\neovide\neovide.exe`，既没带 `--neovim-bin`，也没走设置 XDG 环境变量的包装脚本。Neovide 找不到指定内核时回退到 PATH 上的 `nvim`，而持久 Machine PATH 只有旧内核 `C:\nvim\bin`（0.9.0-dev，**无 `nvim_exec2`**，pcall=false），于是桥接 RPC 调用被拒，弹框 `Failed to launch neovim runtime: Invalid method: nvim_exec2`。新内核 `D:\neovim\bin\nvim.exe`（0.12.6）该方法 pcall=true。
